@@ -645,6 +645,277 @@ T.pylon = () => tex('pylon', 32, (c, rng) => {
   }
 }, { posterize: false });
 
+
+// =====================================================================
+//  INTERIORS
+// =====================================================================
+
+T.tatami = () => tex('tatami', 64, (c, rng) => {
+  // Two mats per tile, woven along alternating axes, cloth edge binding.
+  fill(c, '#9a9256');
+  for (let half = 0; half < 2; half++) {
+    const y0 = half * 32;
+    for (let i = 0; i < 32; i++) {
+      const v = 0.88 + (i % 2) * 0.12 + (rng() - 0.5) * 0.06;
+      const col = rgb(154 * v, 146 * v, 86 * v);
+      if (half === 0) rect(c, 0, y0 + i, 64, 1, col);
+      else rect(c, i * 2, y0, 2, 32, col);
+    }
+    rect(c, 0, y0, 64, 2, '#2e2a1c');
+    rect(c, 0, y0 + 30, 64, 2, '#2e2a1c');
+  }
+  stains(c, rng, { count: 5, color: 'rgba(70,58,30,0.28)', min: 6, max: 18 });
+  speckle(c, rng, { count: 120, colors: ['rgba(50,44,24,.3)'] });
+  grain(c, 14, rng);
+}, { levels: 18 });
+
+T.woodFloor = () => tex('woodFloor', 64, (c, rng) => {
+  boards(c, rng, { n: 5, vertical: false, base: 0x6a5238, vary: 0.16, gap: '#241a12', grainAmt: 1.2 });
+  // plank end joints
+  for (let i = 0; i < 5; i++) {
+    if (rng() > 0.5) rect(c, (rng() * 64) | 0, i * 12.8, 1, 13, '#241a12');
+  }
+  stains(c, rng, { count: 4, color: 'rgba(30,20,12,0.3)', min: 6, max: 16 });
+  grain(c, 18, rng);
+}, { levels: 18 });
+
+T.plasterOld = () => tex('plasterOld', 64, (c, rng) => {
+  const f = fbm(64, rng, { octaves: 5, base: 6 });
+  paintNoise(c, f, 0x8e8674, 0xa89f89, { contrast: 0.65 });
+  const damp = fbm(64, rng, { octaves: 3, base: 3 });
+  maskPaint(c, damp, 0x6a5f48, { threshold: 0.60, softness: 0.16, alpha: 0.6 });
+  stains(c, rng, { count: 7, color: 'rgba(58,48,32,0.28)', min: 8, max: 24 });
+  // hairline cracks
+  for (let i = 0; i < 2; i++) {
+    let x = rng() * 64, y = rng() * 64;
+    c.strokeStyle = 'rgba(50,44,34,.5)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(x, y);
+    for (let k = 0; k < 7; k++) { x += (rng() - 0.5) * 14; y += rng() * 10; c.lineTo(x, y); }
+    c.stroke();
+  }
+  grain(c, 14, rng);
+}, { levels: 18 });
+
+T.wallpaper = () => tex('wallpaper', 64, (c, rng) => {
+  fill(c, '#a89c80');
+  // faded vertical stripe pattern
+  for (let i = 0; i < 8; i++) {
+    rect(c, i * 8, 0, 4, 64, shade(0xa89c80, i % 2 ? 0.06 : -0.05));
+  }
+  const damp = fbm(64, rng, { octaves: 3, base: 3 });
+  maskPaint(c, damp, 0x6e6046, { threshold: 0.55, softness: 0.2, alpha: 0.65 });
+  stains(c, rng, { count: 8, color: 'rgba(64,48,28,0.32)', min: 6, max: 22 });
+  // peeling seam
+  rect(c, 40, 0, 2, 64, 'rgba(40,32,22,.5)');
+  grain(c, 16, rng);
+}, { levels: 18 });
+
+T.ceilingBoard = () => tex('ceilingBoard', 64, (c, rng) => {
+  boards(c, rng, { n: 7, vertical: false, base: 0x5a4a34, vary: 0.10, gap: '#241c14' });
+  stains(c, rng, { count: 5, color: 'rgba(46,34,18,0.35)', min: 6, max: 20 });
+  grain(c, 16, rng);
+}, { levels: 16 });
+
+T.fusuma = () => tex('fusuma', 64, (c, rng) => {
+  fill(c, '#a89a78');
+  const f = fbm(64, rng, { octaves: 3, base: 7 });
+  paintNoise(c, f, 0x9c8e6e, 0xb6a882, { contrast: 0.5, alpha: 0.8 });
+  // faint reed/pine motif, mostly worn away
+  c.strokeStyle = 'rgba(90,78,54,0.42)'; c.lineWidth = 1;
+  for (let i = 0; i < 6; i++) {
+    const x = 8 + i * 9;
+    c.beginPath(); c.moveTo(x, 60);
+    c.quadraticCurveTo(x + 5, 34, x + 1, 12);
+    c.stroke();
+  }
+  rect(c, 0, 0, 64, 3, '#3e3222'); rect(c, 0, 61, 64, 3, '#3e3222');
+  rect(c, 0, 0, 3, 64, '#3e3222'); rect(c, 61, 0, 3, 64, '#3e3222');
+  stains(c, rng, { count: 5, color: 'rgba(70,56,32,0.3)', min: 5, max: 16 });
+  grain(c, 14, rng);
+}, { levels: 18 });
+
+T.doorWood = () => tex('doorWood', 64, (c, rng) => {
+  fill(c, '#4e3e2a');
+  boards(c, rng, { n: 3, vertical: true, base: 0x54432e, vary: 0.12, gap: '#2a2016' });
+  rect(c, 0, 0, 64, 4, '#33281a'); rect(c, 0, 60, 64, 4, '#33281a');
+  rect(c, 0, 30, 64, 3, '#33281a');
+  rect(c, 48, 33, 4, 4, '#8e8a7a');   // handle
+  stains(c, rng, { count: 4, color: 'rgba(24,16,10,0.35)', min: 5, max: 14 });
+  grain(c, 18, rng);
+}, { levels: 16 });
+
+T.kitchenTile = () => tex('kitchenTile', 64, (c, rng) => {
+  bricks(c, rng, { rows: 8, cols: 8, base: 0xa8a290, vary: 0.06, mortar: '#6a6656', mw: 1, offset: 0 });
+  stains(c, rng, { count: 8, color: 'rgba(60,50,28,0.3)', min: 4, max: 14 });
+  speckle(c, rng, { count: 160, colors: ['rgba(50,46,36,.3)'] });
+  grain(c, 12, rng);
+}, { levels: 18 });
+
+T.concreteDamp = () => tex('concreteDamp', 64, (c, rng) => {
+  const f = fbm(64, rng, { octaves: 5, base: 5 });
+  paintNoise(c, f, 0x494741, 0x66635a, { contrast: 1.0 });
+  const damp = fbm(64, rng, { octaves: 3, base: 3 });
+  maskPaint(c, damp, 0x33322e, { threshold: 0.5, softness: 0.22, alpha: 0.7 });
+  stains(c, rng, { count: 10, color: 'rgba(24,26,20,0.35)', min: 8, max: 26 });
+  speckle(c, rng, { count: 240, colors: ['rgba(20,20,18,.4)', 'rgba(110,108,100,.15)'] });
+  grain(c, 18, rng);
+}, { levels: 16 });
+
+T.earthFloor = () => tex('earthFloor', 64, (c, rng) => {
+  const f = fbm(64, rng, { octaves: 4, base: 5 });
+  paintNoise(c, f, 0x352c22, 0x544734, { contrast: 1.3 });
+  speckle(c, rng, { count: 340, colors: ['rgba(18,14,10,.5)', 'rgba(100,88,68,.25)'] });
+  grain(c, 22, rng);
+}, { levels: 16 });
+
+T.stainDark = () => tex('stainDark', 64, (c, rng) => {
+  c.clearRect(0, 0, 64, 64);
+  const f = fbm(64, rng, { octaves: 4, base: 4 });
+  const img = c.getImageData(0, 0, 64, 64);
+  const d = img.data;
+  for (let i = 0; i < 64 * 64; i++) {
+    const x = i % 64, y = (i / 64) | 0;
+    const r = Math.hypot(x - 32, y - 32) / 30;
+    const v = f[i] - r * 0.85;
+    const o = i * 4;
+    if (v > 0.12) {
+      d[o] = 34; d[o + 1] = 20; d[o + 2] = 16;
+      d[o + 3] = Math.min(255, (v - 0.12) * 900);
+    } else d[o + 3] = 0;
+  }
+  c.putImageData(img, 0, 0);
+}, { posterize: false });
+
+// ---------------------------------------------------------------- bus
+T.busFloor = () => tex('busFloor', 64, (c, rng) => {
+  fill(c, '#3a3a38');
+  for (let i = 0; i < 16; i++) rect(c, i * 4, 0, 2, 64, '#454543');
+  speckle(c, rng, { count: 300, colors: ['rgba(24,24,22,.5)', 'rgba(90,90,86,.2)'] });
+  stains(c, rng, { count: 5, color: 'rgba(18,18,16,0.4)', min: 6, max: 18 });
+  grain(c, 16, rng);
+}, { levels: 16 });
+
+T.busSeat = () => tex('busSeat', 64, (c, rng) => {
+  fill(c, '#26344c');
+  // the abstract confetti moquette every bus in the world has
+  for (let i = 0; i < 70; i++) {
+    const x = (rng() * 64) | 0, y = (rng() * 64) | 0;
+    const w = 2 + ((rng() * 4) | 0), h = 1 + ((rng() * 2) | 0);
+    rect(c, x, y, w, h, ['#4e4260', '#2f4c68', '#5c5238', '#66383e'][(rng() * 4) | 0]);
+  }
+  const f = fbm(64, rng, { octaves: 3, base: 16 });
+  maskPaint(c, f, 0x1e2c44, { threshold: 0.6, softness: 0.2, alpha: 0.35 });
+  grain(c, 20, rng);
+}, { levels: 18 });
+
+T.busWall = () => tex('busWall', 64, (c, rng) => {
+  const f = fbm(64, rng, { octaves: 3, base: 8 });
+  paintNoise(c, f, 0x9c9a90, 0xb2b0a4, { contrast: 0.5 });
+  rect(c, 0, 0, 64, 3, '#7a786e');
+  speckle(c, rng, { count: 90, colors: ['rgba(70,68,62,.2)'] });
+  grain(c, 12, rng);
+}, { levels: 18 });
+
+T.busCeiling = () => tex('busCeiling', 64, (c, rng) => {
+  fill(c, '#c2c0b4');
+  for (let i = 0; i < 4; i++) rect(c, 0, i * 16, 64, 2, '#a4a298');
+  grain(c, 10, rng);
+}, { levels: 18 });
+
+T.busWindow = () => tex('busWindow', 64, (c, rng) => {
+  // Night glass: mostly your own reflection over nothing.
+  const g = c.createLinearGradient(0, 0, 0, 64);
+  g.addColorStop(0, '#191c24'); g.addColorStop(0.55, '#12141a'); g.addColorStop(1, '#1c1e26');
+  c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  c.fillStyle = 'rgba(150,150,140,0.10)';
+  c.fillRect(4, 6, 56, 2);
+  c.fillStyle = 'rgba(120,124,140,0.07)';
+  for (let i = 0; i < 5; i++) c.fillRect(0, 20 + i * 8, 64, 1);
+  stains(c, rng, { count: 4, color: 'rgba(90,94,104,0.10)', min: 6, max: 18 });
+  grain(c, 10, rng);
+}, { levels: 16 });
+
+T.busSign = () => tex('busSign', 128, (c, rng) => {
+  fill(c, '#100e0a');
+  label(c, '福川　行', 64, 16, { size: 18, color: '#e8a838', weight: 'bold' });
+  for (let y = 0; y < 32; y += 2) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(0, y, 128, 1); }
+}, { levels: 12, height: 32 });
+
+// ---------------------------------------------------------------- props
+T.tvStatic = () => tex('tvStatic', 64, (c, rng) => {
+  const img = c.getImageData(0, 0, 64, 64);
+  const d = img.data;
+  for (let i = 0; i < 64 * 64; i++) {
+    const v = rng() * 255;
+    d[i * 4] = v * 0.85; d[i * 4 + 1] = v * 0.92; d[i * 4 + 2] = v; d[i * 4 + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  for (let y = 0; y < 64; y += 2) { c.fillStyle = 'rgba(0,0,0,0.30)'; c.fillRect(0, y, 64, 1); }
+}, { posterize: true, levels: 8 });
+
+T.photoFrame = () => tex('photoFrame', 64, (c, rng) => {
+  fill(c, '#3a2e20');
+  rect(c, 5, 5, 54, 54, '#c8bfa4');
+  // a family, faces rubbed away
+  rect(c, 5, 40, 54, 19, '#8e8a70');
+  for (let i = 0; i < 3; i++) {
+    const x = 15 + i * 15;
+    c.fillStyle = '#6a6250';
+    c.beginPath(); c.arc(x, 30, 5, 0, Math.PI * 2); c.fill();
+    c.fillRect(x - 5, 35, 10, 14);
+  }
+  c.fillStyle = 'rgba(200,192,164,0.85)';
+  c.beginPath(); c.arc(30, 30, 6, 0, Math.PI * 2); c.fill();
+  stains(c, rng, { count: 6, color: 'rgba(90,74,40,0.35)', min: 4, max: 14 });
+  grain(c, 16, rng);
+}, { levels: 16 });
+
+T.posterOld = () => tex('posterOld', 64, (c, rng) => {
+  fill(c, '#b8ae90');
+  rect(c, 0, 0, 64, 20, '#6a2f2c');
+  label(c, '\u5b89\u5168\u7b2c\u4e00', 32, 10, { size: 12, color: '#e8dcb8', weight: 'bold' });
+  for (let i = 0; i < 6; i++) rect(c, 6, 26 + i * 5, 40 + rng() * 14, 2, '#5a5040');
+  stains(c, rng, { count: 6, color: 'rgba(80,66,36,0.3)', min: 4, max: 14 });
+  grain(c, 16, rng);
+}, { levels: 16 });
+
+T.calendar = () => tex('calendar', 64, (c, rng) => {
+  fill(c, '#ddd6bc');
+  rect(c, 0, 0, 64, 14, '#8e2f2c');
+  label(c, '\u516b\u6708', 32, 7, { size: 10, color: '#f0e8cc', weight: 'bold' });
+  c.fillStyle = '#4a4438';
+  for (let r = 0; r < 5; r++) for (let i = 0; i < 7; i++) {
+    c.fillRect(4 + i * 8, 20 + r * 8, 4, 4);
+  }
+  c.fillStyle = '#a02c22';
+  c.fillRect(4 + 4 * 8 - 1, 20 + 2 * 8 - 1, 6, 6);
+  grain(c, 12, rng);
+}, { levels: 16 });
+
+T.mirrorGlass = () => tex('mirrorGlass', 64, (c, rng) => {
+  const f = fbm(64, rng, { octaves: 4, base: 5 });
+  paintNoise(c, f, 0x30343e, 0x474c58, { contrast: 0.9 });
+  stains(c, rng, { count: 8, color: 'rgba(20,22,26,0.4)', min: 6, max: 20 });
+  speckle(c, rng, { count: 120, colors: ['rgba(120,126,140,.2)', 'rgba(16,16,20,.4)'] });
+  grain(c, 14, rng);
+}, { levels: 16 });
+
+T.futon = () => tex('futon', 64, (c, rng) => {
+  fill(c, '#8c8474');
+  const f = fbm(64, rng, { octaves: 3, base: 9 });
+  paintNoise(c, f, 0x7e7666, 0x9a927e, { contrast: 0.7, alpha: 0.85 });
+  for (let i = 0; i < 4; i++) rect(c, 0, i * 16 + 6, 64, 2, 'rgba(90,84,70,0.5)');
+  stains(c, rng, { count: 4, color: 'rgba(70,62,46,0.25)', min: 6, max: 16 });
+  grain(c, 14, rng);
+}, { levels: 16 });
+
+T.paperNote = () => tex('paperNote', 64, (c, rng) => {
+  fill(c, '#d8cfae');
+  for (let i = 0; i < 9; i++) rect(c, 8, 10 + i * 5, 30 + rng() * 18, 1, '#4a4030');
+  stains(c, rng, { count: 5, color: 'rgba(120,100,60,0.3)', min: 4, max: 12 });
+  grain(c, 14, rng);
+}, { levels: 16 });
+
 // =====================================================================
 //  registry
 // =====================================================================

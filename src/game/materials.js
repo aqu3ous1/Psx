@@ -69,6 +69,34 @@ export const MAT = {
   crate:       { tex: 'crate' },
   pylon:       { tex: 'pylon', cutout: true, doubleSided: true, emissive: 1 },
 
+  // interiors
+  tatami:       { tex: 'tatami' },
+  woodFloor:    { tex: 'woodFloor' },
+  plasterOld:   { tex: 'plasterOld' },
+  wallpaper:    { tex: 'wallpaper' },
+  ceilingBoard: { tex: 'ceilingBoard' },
+  fusuma:       { tex: 'fusuma' },
+  doorWood:     { tex: 'doorWood' },
+  kitchenTile:  { tex: 'kitchenTile' },
+  concreteDamp: { tex: 'concreteDamp' },
+  earthFloor:   { tex: 'earthFloor' },
+  stainDark:    { tex: 'stainDark', cutout: true, doubleSided: true },
+  mirrorGlass:  { tex: 'mirrorGlass' },
+  futon:        { tex: 'futon' },
+  photoFrame:   { tex: 'photoFrame', doubleSided: true },
+  posterOld:    { tex: 'posterOld', doubleSided: true },
+  calendar:     { tex: 'calendar', doubleSided: true },
+  paperNote:    { tex: 'paperNote', doubleSided: true },
+  tvStatic:     { tex: 'tvStatic', emissive: 1 },
+
+  // bus
+  busFloor:   { tex: 'busFloor' },
+  busSeat:    { tex: 'busSeat' },
+  busWall:    { tex: 'busWall' },
+  busCeiling: { tex: 'busCeiling' },
+  busWindow:  { tex: 'busWindow' },
+  busSign:    { tex: 'busSign', emissive: 1 },
+
   // pure black - doorways, holes, the inside of things
   void:      { color: 0x000000, emissive: 1 },
 };
@@ -101,3 +129,12 @@ export function renderOrderFor(name) {
 }
 
 export function resetMaterials() { _cache.clear(); }
+
+/** Put every shared material back to its authored tint. */
+export function resetMaterialTints() {
+  for (const [name, m] of _cache) {
+    const def = MAT[name] || {};
+    const c = new THREE.Color(def.color ?? 0xffffff);
+    m.uniforms.uTint.value.set(c.r, c.g, c.b, 1);
+  }
+}

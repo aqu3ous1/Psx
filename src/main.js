@@ -1,69 +1,131 @@
 import * as THREE from 'three';
-import { PSXRenderer } from './engine/renderer.js';
-import { PSXGlobals, setDynLight, clearDynLights } from './engine/material.js';
-import { buildField, groundHeight, FIELD_LAYOUT } from './world/field.js';
-import { buildTown, townGround, TOWN_LAYOUT } from './world/town.js';
+import { Game } from './game/game.js';
 import { preloadAll } from './game/textures.js';
+import { FLASH_NAMES, flashTexture } from './game/horror.js';
+
+/*
+  Boot.
+  ------------------------------------------------------------------
+  Textures are painted before anything else so the first frame of the
+  first level is not a stutter. Audio waits for a gesture, as browsers
+  require.
+*/
 
 const canvas = document.getElementById('view');
-const R = new PSXRenderer(canvas, { internalHeight: 240 });
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.1, 320);
+const boot = document.getElementById('boot');
+const fill = document.getElementById('bootfill');
+const btext = document.getElementById('boottext');
 
-preloadAll();
-const WHICH = new URLSearchParams(location.search).get('lvl') || 'field';
-const level = WHICH === 'town' ? buildTown({}) : buildField({});
-scene.add(level.group);
-PSXGlobals.fogColor.value.setHex(level.fog.color);
-PSXGlobals.fogDensity.value = level.fog.density;
-
-camera.position.set(level.spawn.x, groundHeight(level.spawn.x, level.spawn.z) + 1.66, level.spawn.z);
-camera.rotation.order = 'YXZ';
-
-function look(x, y, z, tx, ty, tz) {
-  camera.position.set(x, y, z);
-  const dx = tx - x, dy = ty - y, dz = tz - z;
-  camera.rotation.y = Math.atan2(dx, dz) + Math.PI;
-  camera.rotation.x = Math.atan2(dy, Math.hypot(dx, dz));
+function setProgress(p, label) {
+  fill.style.width = `${Math.round(p * 100)}%`;
+  if (label) btext.textContent = label;
 }
 
-let last = performance.now();
-function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  if (R.resize()) { camera.aspect = R.width / R.height; camera.updateProjectionMatrix(); }
-  for (const c of scene.children) if (c.userData?.follow) c.position.setX(camera.position.x), c.position.setZ(camera.position.z);
-  level.group.children.forEach(ch => { if (ch.userData?.follow) { ch.position.x = camera.position.x; ch.position.z = camera.position.z; } });
-  R.render(scene, camera, dt);
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-document.getElementById('boot').classList.add('hidden');
+async function idle() { return new Promise(r => requestAnimationFrame(() => r())); }
 
-const H = FIELD_LAYOUT.house;
-const TL = TOWN_LAYOUT;
-const tg = townGround;
-const PRESETS = {
-  // town: recreate the reference framing - stand SW of the junction
-  town_ref:   () => look(-3, tg(-3, 21) + 1.60, 21, 26, 3.4, -9),
-  town_store: () => look(20, tg(20, 6) + 1.62, 6, 26, 2.4, -8),
-  town_west:  () => look(14, tg(14, 8) + 1.62, 8, -22, 3.0, -8),
-  town_stop:  () => look(2, tg(2, 9) + 1.62, 9, TL.stop.x, 2.0, TL.stop.z),
-  town_home:  () => look(-20, tg(-20, 4) + 1.62, 4, -28, 3.0, 12),
-  town_road:  () => look(46, tg(46, 3) + 1.62, 3, -20, 2.4, -2),
-  // the reference shot: stand at the bus stop, look at the house
-  ref:      () => look(1.0, groundHeight(1, 4) + 1.62, 4.5, H.x, 2.2, H.z),
-  approach: () => look(2.5, groundHeight(2.5, -22) + 1.62, -22, H.x, 2.0, H.z),
-  close:    () => look(0.5, groundHeight(0.5, -46) + 1.62, -46, H.x, 2.2, H.z),
-  road:     () => look(6, groundHeight(6, 2) + 1.62, 2, -40, 1.6, 1),
-  stop:     () => look(4.5, groundHeight(4.5, 6) + 1.62, 6, FIELD_LAYOUT.stop.x, 1.9, FIELD_LAYOUT.stop.z),
-  ground:   () => look(3, groundHeight(3, -6) + 0.55, -6, -2, 0.2, -16),
-  up:       () => look(2, groundHeight(2, -10) + 1.6, -10, 2, 30, -40),
-};
-window.__dbg = {
-  ready: true,
-  presets: () => Object.keys(PRESETS),
-  preset: (n) => { if (!PRESETS[n]) return false; PRESETS[n](); return true; },
-  settle: (n) => { for (let i = 0; i < n; i++) R.render(scene, camera, 1 / 60); },
-  THREE, scene, camera, R, PSXGlobals, level,
-};
+async function bootUp() {
+  setProgress(0.04, 'PAINTING TEXTURES');
+  await idle();
+
+  // build in slices so the loading bar actually moves
+  let n = 0;
+  const total = 64;
+  preloadAll((p) => {
+    n = p;
+    setProgress(0.05 + p * 0.7, 'PAINTING TEXTURES');
+  });
+  await idle();
+
+  setProgress(0.80, 'PREPARING');
+  for (const f of FLASH_NAMES) { flashTexture(f); }
+  await idle();
+
+  const game = new Game(canvas);
+  setProgress(0.95, 'READY');
+  await idle();
+
+  boot.classList.add('hidden');
+  game.start();
+
+  // Audio contexts need a gesture; take the first one we get.
+  const wake = () => {
+    game.audio.init();
+    game.audio.resume();
+  };
+  addEventListener('pointerdown', wake, { once: true });
+  addEventListener('keydown', wake, { once: true });
+
+  canvas.addEventListener('click', () => {
+    if (game.mode === 'play' && !game.paused && !game.menuStack.length && !game.ui.doc) {
+      game.input.requestLock();
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      game.audio.suspend();
+      if (game.mode === 'play' && !game.paused) game.openMenu('pause');
+    } else game.audio.resume();
+  });
+
+  window.__dbg = buildDebug(game);
+}
+
+// ------------------------------------------------------------ debug hook
+function buildDebug(game) {
+  const look = (x, y, z, tx, ty, tz) => {
+    game.player.teleport(x, z, 0, y - game.player.eye);
+    const dx = tx - x, dy = ty - y, dz = tz - z;
+    game.player.yaw = Math.atan2(dx, dz) + Math.PI;
+    game.player.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+    game.player.applyTo(game.camera);
+  };
+  const presets = {};
+  const add = (name, level, opts, cam, torch = false) => {
+    presets[name] = async () => {
+      await game.loadLevel(level, opts);
+      game.mode = 'view';
+      game.closeAllMenus();
+      game.paused = true;
+      game.R.u.uFade.value = 0;
+      game.torch.has = torch;
+      game.torch.on = torch;
+      cam(look, game);
+    };
+  };
+
+  add('field_ref', 'field', { withBus: true }, (l) => l(1.0, 1.62, 5.0, 0, 2.2, -58));
+  add('field_approach', 'field', {}, (l) => l(2.5, 1.62, -22, 0, 2.0, -58));
+  add('field_close', 'field', {}, (l) => l(0.5, 1.62, -46, 0, 2.2, -58));
+  add('field_stop', 'field', { withBus: true }, (l) => l(6.5, 1.62, 6.5, 1.5, 1.9, 3.2));
+  add('town_ref', 'town', {}, (l) => l(-3, 1.60, 21, 26, 3.4, -9));
+  add('town_store', 'town', {}, (l) => l(20, 1.62, 6, 26, 2.4, -8));
+  add('town_west', 'town', {}, (l) => l(14, 1.62, 8, -22, 3.0, -8));
+  add('town_home', 'town', {}, (l) => l(-20, 1.62, 4, -28, 3.0, 12));
+  add('bus_seat', 'bus', {}, (l) => l(0, 1.18, -3.6, 0, 1.2, 4.5));
+  add('bus_aisle', 'bus', {}, (l) => l(0, 1.66, -1.0, -1.0, 1.1, 2.6));
+  add('apt_room', 'apartment', { lightOn: true }, (l) => l(0.2, 1.60, 1.7, 0.4, 1.2, -2.0));
+  add('apt_dark', 'apartment', { lightOn: false }, (l) => l(0.2, 1.60, 1.7, 0.4, 1.2, -2.0));
+  add('house_hall', 'house', {}, (l) => l(0, 1.60, 5.2, 0, 1.4, -6), true);
+  add('house_front', 'house', {}, (l) => l(2.0, 1.60, 2.5, 9.0, 1.5, 3.6), true);
+  add('house_kitchen', 'house', {}, (l) => l(-2.0, 1.60, 2.5, -9.0, 1.4, 3.0), true);
+  add('house_cellar', 'house', {}, (l) => l(2.0, -3.42 + 1.6, -7.4, -3, -3.42 + 1.2, -12), true);
+  add('house_butsuma', 'house', {}, (l) => l(1.8, 1.60, -3.5, 7.5, 1.4, -5.0), true);
+  add('house_genkan', 'house', {}, (l) => l(0, 1.60, 9.6, 0, 1.4, 0), true);
+
+  return {
+    ready: true,
+    presets: () => Object.keys(presets),
+    preset: async (n) => { if (!presets[n]) return false; await presets[n](); return true; },
+    settle: (n) => { for (let i = 0; i < n; i++) game.R.render(game.scene, game.camera, 1 / 60); },
+    game, THREE,
+    torch: (on) => { game.torch.has = true; game.torch.on = on; },
+    chapter: (n) => game.beginChapter(n),
+  };
+}
+
+bootUp().catch((e) => {
+  console.error(e);
+  btext.textContent = 'FAILED TO START';
+  btext.style.color = '#c06050';
+});

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Builder, terrain } from '../engine/geo.js';
 import { Occluders, pointLight, dirLight, spotLight } from '../engine/light.js';
 import { GroupSet, farmhouse, deadTree, fenceRun, scatterTufts, utilityPole, powerLine, busStop, guardrail } from './props.js';
+import { busExterior } from './bus.js';
 import { assemble } from './assemble.js';
 import { makeSky } from '../engine/sky.js';
 import { FIELD, FOG } from '../game/palette.js';
@@ -51,10 +52,20 @@ export function buildField({
   lit = [true, true, true],
   doorOpen = false,
   onProgress = null,
+  houseZ = null,        // override the house distance per night
+  withBus = false,      // park a bus at the stop so it can drive away
+  fogDensity = null,
+  tufts = 1,
 } = {}) {
   const G = new GroupSet();
+  // The house and the bus live in their own groups so the script can
+  // move them at runtime - the house quietly changing its distance is
+  // one of the game's better tricks, and it costs one Group.
+  const GH = new GroupSet();
+  const GB = new GroupSet();
   const occ = new Occluders(6);
-  const H = FIELD_LAYOUT.house;
+  const H = { ...FIELD_LAYOUT.house };
+  if (houseZ !== null) H.z = houseZ;
   const B = FIELD_LAYOUT.bounds;
 
   // ---------------------------------------------------------- terrain
@@ -115,14 +126,14 @@ export function buildField({
   }
 
   // ---------------------------------------------------------- the house
-  const house = farmhouse(G, {
+  const house = farmhouse(GH, {
     x: H.x, y: groundHeight(H.x, H.z), z: H.z, rot: H.rot,
     w: H.w, d: H.d, lit, doorOpen, occluders: occ,
   });
 
   // low stone wall / hedge line marking the yard
   {
-    const b = G.g('concrete'); b.setUvScale(1.6); b.setColorHex(0xa8a49a);
+    const b = GH.g('concrete'); b.setUvScale(1.6); b.setColorHex(0xa8a49a);
     for (const sx of [-1, 1]) {
       b.push().translate(H.x + sx * 8.6, groundHeight(H.x + sx * 8.6, H.z + 4) + 0.35, H.z + 4)
         .box(0.5, 0.7, 9, { sub: 0.5 }).pop();
@@ -136,8 +147,10 @@ export function buildField({
     [12.6, -61, 6.6], [-16, -70, 4.4], [15.5, -71, 4.8],
     [-3.0, -70.5, 5.2], [5.0, -72.5, 4.6],
   ];
+  // Trees belong to the house group, so they travel with it.
+  const dz = H.z + 58;
   treeSpots.forEach(([tx, tz, th], i) => {
-    deadTree(G, { x: tx, y: groundHeight(tx, tz), z: tz, h: th, seed: 100 + i * 37, occluders: occ });
+    deadTree(GH, { x: tx, y: groundHeight(tx, tz + dz), z: tz + dz, h: th, seed: 100 + i * 37, occluders: occ });
   });
 
   // a lone tree close to the road - the first thing you see resolve
@@ -182,6 +195,10 @@ export function buildField({
     if (Math.abs(x - H.x) < H.w / 2 + 1.4 && Math.abs(z - H.z) < H.d / 2 + 1.4) return true;
     return false;
   };
+  if (withBus) {
+    busExterior(GB, { x: 2.2, y: groundHeight(2.2, 0.6), z: 0.6, rot: -Math.PI / 2, occluders: null });
+  }
+
   scatterTufts(G, {
     group: 'tuft', count: 2600, area: [B.x0, B.x1, B.z0, B.z1], seed: 4001,
     scale: [0.32, 0.78], groundAt: groundHeight, reject: rejectPath,
@@ -218,11 +235,21 @@ export function buildField({
   }
 
   occ.prepare();
-  const group = assemble(G, {
+  const bakeOpts = {
     sky: FIELD.sky, bounce: FIELD.bounce, lights, occluders: occ,
     ao: { occluders: occ, radius: 4.5, strength: 0.5 },
-    onProgress,
-  });
+  };
+  const group = assemble(G, { ...bakeOpts, onProgress });
+  const houseGroup = assemble(GH, bakeOpts);
+  group.add(houseGroup);
+  let busGroup = null;
+  if (withBus) {
+    busGroup = assemble(GB, {
+      ...bakeOpts,
+      lights: [...lights, pointLight(2.2, 2.2, 0.6, 0xe4e0c8, 7, 0.7, { wrap: 0.6, shadow: false })],
+    });
+    group.add(busGroup);
+  }
 
   // ---------------------------------------------------------- sky
   const skyGroup = makeSky(FIELD, { seed: 7 + variant * 13, stars: 200, clouds: 15, skirt: FIELD.fogFar });
@@ -235,16 +262,35 @@ export function buildField({
     aabb(FIELD_LAYOUT.stop.x, FIELD_LAYOUT.stop.z, 0.22, 0.22, 0, 2.4),
     aabb(FIELD_LAYOUT.stop.x + 1.5, FIELD_LAYOUT.stop.z, 0.8, 0.25, 0, 0.6),
   ];
-  for (const [tx, tz] of treeSpots) colliders.push(aabb(tx, tz, 0.35, 0.35, 0, 6));
+  for (const [tx, tz] of treeSpots) colliders.push(aabb(tx, tz + dz, 0.35, 0.35, 0, 6));
   colliders.push(aabb(-13.5, -9, 0.35, 0.35, 0, 6));
   for (const p of poles) colliders.push(aabb(p.x, p.z, 0.25, 0.25, 0, 8));
 
   return {
-    group, occluders: occ, lights, colliders,
+    group, houseGroup, busGroup, occluders: occ, lights, colliders,
     groundAt: groundHeight,
-    layout: FIELD_LAYOUT,
+    surfaceAt: (x, z) => {
+      if (Math.abs(z - FIELD_LAYOUT.roadZ) < FIELD_LAYOUT.roadHalf) return 'road';
+      if (Math.abs(z - FIELD_LAYOUT.roadZ) < FIELD_LAYOUT.roadHalf + 2.2) return 'gravel';
+      if (z < 2 && z > H.z + 4 && pathDist(x, z) < 1.1) return 'dirt';
+      return 'grass';
+    },
+    layout: { ...FIELD_LAYOUT, house: H },
     house,
-    fog: { color: FIELD.fog, density: FOG.field },
+    /**
+     * Slide the house (and its trees, and its colliders) along Z.
+     * Used when the approach needs to stop making sense.
+     */
+    moveHouse(delta) {
+      houseGroup.position.z += delta;
+      colliders[0].z0 += delta; colliders[0].z1 += delta;
+      for (let i = 0; i < treeSpots.length; i++) {
+        const c = colliders[3 + i];
+        if (c) { c.z0 += delta; c.z1 += delta; }
+      }
+      H.z += delta;
+    },
+    fog: { color: FIELD.fog, density: fogDensity ?? FOG.field },
     bounds: B,
     spawn: { x: FIELD_LAYOUT.stop.x + 2.4, z: FIELD_LAYOUT.stop.z + 1.2, yaw: Math.PI },
   };

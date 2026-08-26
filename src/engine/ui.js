@@ -43,6 +43,7 @@ export class UI {
     this.reticle = true;
     this.reticleHot = 0;
     this.hint = null;
+    this.doc = null;          // {title, from, body}
     this.dirty = true;
     this.scale = 1;
     this._lastKey = '';
@@ -81,6 +82,9 @@ export class UI {
   showMenu(menu) { this.menu = menu; this.dirty = true; }
   hideMenu() { this.menu = null; this.dirty = true; }
 
+  showDoc(doc) { this.doc = doc; this.dirty = true; }
+  hideDoc() { this.doc = null; this.dirty = true; }
+
   flashNotice(text, dur = 2.6) { this.notice = { text, t: 0, dur }; this.dirty = true; }
 
   // ------------------------------------------------------- frame
@@ -105,7 +109,7 @@ export class UI {
   }
 
   get active() {
-    return !!(this.subtitle || this.prompt || this.title || this.menu ||
+    return !!(this.subtitle || this.prompt || this.title || this.menu || this.doc ||
       this.notice || this.hint || this.letterbox > 0.01 || this.reticleHot > 0);
   }
 
@@ -124,7 +128,8 @@ export class UI {
       c.fillRect(0, H - bh, W, bh);
     }
 
-    if (this.menu) this._drawMenu(c, W, H);
+    if (this.doc) this._drawDoc(c, W, H);
+    else if (this.menu) this._drawMenu(c, W, H);
     else {
       if (this.reticle && this.reticleHot > 0) this._drawReticle(c, W, H);
       if (this.prompt) this._drawPrompt(c, W, H);
@@ -340,6 +345,51 @@ export class UI {
       let yy = y + m.items.length * lh + 10;
       for (const line of wrap(c, m.note, W - 60)) { c.fillText(line, W / 2, yy); yy += 10; }
     }
+  }
+
+  /** Full-screen reading panel for notes and documents. */
+  _drawDoc(c, W, H) {
+    const d = this.doc;
+    c.fillStyle = 'rgba(0,0,0,0.86)';
+    c.fillRect(0, 0, W, H);
+    const pad = 26;
+    const bx = pad, by = 18, bw = W - pad * 2, bh = H - 40;
+    c.fillStyle = '#1a1712';
+    c.fillRect(bx, by, bw, bh);
+    c.strokeStyle = '#4a4438'; c.lineWidth = 1;
+    c.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+
+    let y = by + 16;
+    this._font(c, 11, 'bold');
+    c.textAlign = 'left';
+    c.fillStyle = PAL.hi;
+    c.fillText(d.title, bx + 12, y);
+    if (d.from) {
+      this._font(c, 8, 'normal');
+      c.textAlign = 'right';
+      c.fillStyle = PAL.faint;
+      c.fillText(d.from, bx + bw - 12, y);
+    }
+    y += 10;
+    c.fillStyle = '#3e3a30';
+    c.fillRect(bx + 12, y, bw - 24, 1);
+    y += 14;
+
+    this._font(c, 9, 'normal');
+    c.textAlign = 'left';
+    c.fillStyle = PAL.text;
+    for (const para of String(d.body).split('\n')) {
+      if (!para.trim()) { y += 6; continue; }
+      for (const l of wrap(c, para, bw - 26)) {
+        c.fillText(l, bx + 13, y);
+        y += 11;
+        if (y > by + bh - 22) break;
+      }
+    }
+    this._font(c, 8, 'normal');
+    c.textAlign = 'center';
+    c.fillStyle = PAL.faint;
+    c.fillText(d.footer || '[ E ] CLOSE', W / 2, H - 12);
   }
 }
 
