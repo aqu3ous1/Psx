@@ -335,14 +335,30 @@ export function guardrail(G, { x0, z0, x1, z1, y = 0, posts = 6 }) {
 export function scatterTufts(G, {
   group = 'tuft', count = 400, area = [-40, 40, -40, 40], y = 0,
   scale = [0.6, 1.25], seed = 17, groundAt = null, reject = null, wind = 0.9,
+  clump = 5, clumpRadius = 2.6,
 } = {}) {
   const b = G.g(group);
   let s = seed >>> 0 || 1;
   const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
   b.setWind(wind);
+  // Uniform scatter reads as polka dots. Real ground cover grows in
+  // patches, so place clump centres and cluster around them.
+  let cx = 0, cz = 0, inClump = 0;
   for (let i = 0; i < count; i++) {
-    const x = area[0] + rnd() * (area[1] - area[0]);
-    const z = area[2] + rnd() * (area[3] - area[2]);
+    let x, z;
+    if (inClump <= 0) {
+      cx = area[0] + rnd() * (area[1] - area[0]);
+      cz = area[2] + rnd() * (area[3] - area[2]);
+      inClump = 1 + ((rnd() * clump) | 0);
+      x = cx; z = cz;
+    } else {
+      const a = rnd() * Math.PI * 2;
+      const r = Math.pow(rnd(), 0.6) * clumpRadius;
+      x = cx + Math.cos(a) * r;
+      z = cz + Math.sin(a) * r;
+    }
+    inClump--;
+    if (x < area[0] || x > area[1] || z < area[2] || z > area[3]) continue;
     if (reject && reject(x, z)) continue;
     const gy = groundAt ? groundAt(x, z) : y;
     const sc = scale[0] + rnd() * (scale[1] - scale[0]);

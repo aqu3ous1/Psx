@@ -41,7 +41,7 @@ export const MAT = {
   storeGlass:    { tex: 'storeGlass', emissive: 1 },
 
   // signage
-  signStore:    { tex: 'signStore', emissive: 0.85 },
+  signStore:    { tex: 'signStore', emissive: 0.7 },
   signRamen:    { tex: 'signRamen', emissive: 0.5 },
   signTeishoku: { tex: 'signTeishoku', emissive: 0.35 },
   signTabako:   { tex: 'signTabako', emissive: 0.3 },
@@ -55,6 +55,19 @@ export const MAT = {
   tuftTall:  { tex: 'tuftTall',  cutout: true, doubleSided: true, wind: 0.055 },
   deadBush:  { tex: 'deadBush',  cutout: true, doubleSided: true, wind: 0.02 },
   leafCanopy:{ tex: 'leafCanopy',cutout: true, doubleSided: true, wind: 0.03 },
+
+  // town
+  storeFront:  { tex: 'storeFront', emissive: 0.20 },
+  plasterWhite:{ tex: 'plasterWhite' },
+  tileWall:    { tex: 'tileWall' },
+  roadLine:    { tex: 'roadLine' },
+  railing:     { tex: 'railing', cutout: true, doubleSided: true },
+  noren:       { tex: 'noren', doubleSided: true },
+  acUnit:      { tex: 'acUnit' },
+  stoneMossy:  { tex: 'stoneMossy' },
+  paperOfuda:  { tex: 'paperOfuda', doubleSided: true },
+  crate:       { tex: 'crate' },
+  pylon:       { tex: 'pylon', cutout: true, doubleSided: true, emissive: 1 },
 
   // pure black - doorways, holes, the inside of things
   void:      { color: 0x000000, emissive: 1 },

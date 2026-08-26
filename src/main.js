@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PSXRenderer } from './engine/renderer.js';
 import { PSXGlobals, setDynLight, clearDynLights } from './engine/material.js';
 import { buildField, groundHeight, FIELD_LAYOUT } from './world/field.js';
+import { buildTown, townGround, TOWN_LAYOUT } from './world/town.js';
 import { preloadAll } from './game/textures.js';
 
 const canvas = document.getElementById('view');
@@ -10,7 +11,8 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.1, 320);
 
 preloadAll();
-const level = buildField({});
+const WHICH = new URLSearchParams(location.search).get('lvl') || 'field';
+const level = WHICH === 'town' ? buildTown({}) : buildField({});
 scene.add(level.group);
 PSXGlobals.fogColor.value.setHex(level.fog.color);
 PSXGlobals.fogDensity.value = level.fog.density;
@@ -39,7 +41,16 @@ requestAnimationFrame(frame);
 document.getElementById('boot').classList.add('hidden');
 
 const H = FIELD_LAYOUT.house;
+const TL = TOWN_LAYOUT;
+const tg = townGround;
 const PRESETS = {
+  // town: recreate the reference framing - stand SW of the junction
+  town_ref:   () => look(-3, tg(-3, 21) + 1.60, 21, 26, 3.4, -9),
+  town_store: () => look(20, tg(20, 6) + 1.62, 6, 26, 2.4, -8),
+  town_west:  () => look(14, tg(14, 8) + 1.62, 8, -22, 3.0, -8),
+  town_stop:  () => look(2, tg(2, 9) + 1.62, 9, TL.stop.x, 2.0, TL.stop.z),
+  town_home:  () => look(-20, tg(-20, 4) + 1.62, 4, -28, 3.0, 12),
+  town_road:  () => look(46, tg(46, 3) + 1.62, 3, -20, 2.4, -2),
   // the reference shot: stand at the bus stop, look at the house
   ref:      () => look(1.0, groundHeight(1, 4) + 1.62, 4.5, H.x, 2.2, H.z),
   approach: () => look(2.5, groundHeight(2.5, -22) + 1.62, -22, H.x, 2.0, H.z),

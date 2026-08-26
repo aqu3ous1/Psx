@@ -54,7 +54,8 @@ const run = async () => {
   page.on('console', m => logs.push(`[${m.type()}] ${m.text()}`));
   page.on('pageerror', e => logs.push(`[pageerror] ${e.message}\n${e.stack || ''}`));
 
-  await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'load' });
+  const qs = process.env.SHOT_QS || '';
+  await page.goto(`http://127.0.0.1:${PORT}/${qs}`, { waitUntil: 'load' });
 
   // wait for the debug hook
   try {

@@ -48,6 +48,8 @@ uniform float uBrightness;
 uniform vec3  uColorLift;
 uniform float uJitterLines;
 uniform float uPixelate;
+uniform sampler2D tUI;
+uniform float uUI;
 
 varying vec2 vUv;
 
@@ -128,6 +130,15 @@ void main(){
   // --- fade to colour ------------------------------------------------
   col = mix(col, uFadeColor, uFade);
 
+  // --- UI overlay ----------------------------------------------------
+  // Composited before quantisation so the interface lives inside the
+  // same 15-bit image as the world, but after the fade so text can be
+  // read over black.
+  if (uUI > 0.0) {
+    vec4 ui = texture2D(tUI, vUv);
+    col = mix(col, ui.rgb, ui.a * uUI);
+  }
+
   // --- 15-bit output with ordered dithering --------------------------
   col = clamp(col, 0.0, 1.0);
   float d = bayer4(vUv * uRes);
@@ -203,6 +214,8 @@ export class PSXRenderer {
         uColorLift:  { value: new THREE.Vector3(0, 0, 0) },
         uJitterLines:{ value: 0 },
         uPixelate:   { value: 1 },
+        tUI:         { value: null },
+        uUI:         { value: 0 },
       },
     });
     this.postScene = new THREE.Scene();
