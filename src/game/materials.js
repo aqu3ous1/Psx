@@ -1,0 +1,90 @@
+import * as THREE from 'three';
+import { psxMaterial } from '../engine/material.js';
+import { texture } from './textures.js';
+
+/*
+  Material table.
+  ------------------------------------------------------------------
+  Geometry groups are named after their material. This table is the
+  only place that decides what a name means - whether it is cut out,
+  whether it ignores lighting, whether it sways.
+*/
+
+export const MAT = {
+  // ground
+  grass:        { tex: 'grass' },
+  grassDry:     { tex: 'grassDry' },
+  dirt:         { tex: 'dirt' },
+  gravel:       { tex: 'gravel' },
+  asphalt:      { tex: 'asphalt' },
+  paving:       { tex: 'paving' },
+  concrete:     { tex: 'concrete' },
+
+  // architecture
+  woodDark:     { tex: 'woodDark' },
+  woodPlank:    { tex: 'woodPlank' },
+  woodWeathered:{ tex: 'woodWeathered' },
+  kawara:       { tex: 'kawara' },
+  kawaraOld:    { tex: 'kawaraOld' },
+  stucco:       { tex: 'stucco' },
+  shutter:      { tex: 'shutter' },
+  rustMetal:    { tex: 'rustMetal' },
+  cinderblock:  { tex: 'cinderblock' },
+  poleWood:     { tex: 'poleWood' },
+  poleConcrete: { tex: 'poleConcrete' },
+
+  // glass - lit windows ignore the light bake, that is the whole point
+  windowLit:     { tex: 'windowLit', emissive: 1 },
+  windowLitWarm: { tex: 'windowLitWarm', emissive: 1 },
+  windowDark:    { tex: 'windowDark' },
+  windowShoji:   { tex: 'windowShoji' },
+  storeGlass:    { tex: 'storeGlass', emissive: 1 },
+
+  // signage
+  signStore:    { tex: 'signStore', emissive: 0.85 },
+  signRamen:    { tex: 'signRamen', emissive: 0.5 },
+  signTeishoku: { tex: 'signTeishoku', emissive: 0.35 },
+  signTabako:   { tex: 'signTabako', emissive: 0.3 },
+  signBusStop:  { tex: 'signBusStop', doubleSided: true },
+  signKeepOut:  { tex: 'signKeepOut', doubleSided: true },
+  vending:      { tex: 'vending', emissive: 0.8 },
+
+  // foliage
+  tuft:      { tex: 'tuft',      cutout: true, doubleSided: true, wind: 0.035 },
+  tuftDry:   { tex: 'tuftDry',   cutout: true, doubleSided: true, wind: 0.04 },
+  tuftTall:  { tex: 'tuftTall',  cutout: true, doubleSided: true, wind: 0.055 },
+  deadBush:  { tex: 'deadBush',  cutout: true, doubleSided: true, wind: 0.02 },
+  leafCanopy:{ tex: 'leafCanopy',cutout: true, doubleSided: true, wind: 0.03 },
+
+  // pure black - doorways, holes, the inside of things
+  void:      { color: 0x000000, emissive: 1 },
+};
+
+const _cache = new Map();
+
+export function materialFor(name) {
+  if (_cache.has(name)) return _cache.get(name);
+  const def = MAT[name];
+  if (!def) throw new Error(`no material definition for group "${name}"`);
+  const m = psxMaterial({
+    name,
+    map: def.tex ? texture(def.tex) : null,
+    color: def.color ?? 0xffffff,
+    emissive: def.emissive ?? 0,
+    alphaTest: def.cutout ? 0.5 : 0,
+    transparent: false,
+    side: def.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
+    wind: def.wind ?? 0,
+  });
+  _cache.set(name, m);
+  return m;
+}
+
+/** Render order nudges: cut-outs after opaque keeps the alpha test cheap. */
+export function renderOrderFor(name) {
+  const def = MAT[name];
+  if (def?.cutout) return 5;
+  return 0;
+}
+
+export function resetMaterials() { _cache.clear(); }

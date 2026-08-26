@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>THE LAST STOP</title>
+<meta name="description" content="A PSX-style subliminal horror game. You fell asleep on the last bus.">
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden;
+    font-family:"Courier New",Courier,monospace;color:#c8c8c0;
+    -webkit-font-smoothing:none;user-select:none;-webkit-user-select:none;}
+  #app{position:fixed;inset:0;background:#000;}
+  canvas#view{position:absolute;inset:0;width:100%;height:100%;display:block;
+    image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:-moz-crisp-edges;}
+  #boot{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    flex-direction:column;gap:14px;background:#000;z-index:50;letter-spacing:2px;font-size:13px;}
+  #bootbar{width:180px;height:6px;border:1px solid #3a3a34;}
+  #bootfill{height:100%;width:0%;background:#8a8a7c;transition:width .18s linear;}
+  .hidden{display:none !important;}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="view"></canvas>
+  <div id="boot">
+    <div style="opacity:.55">THE LAST STOP</div>
+    <div id="bootbar"><div id="bootfill"></div></div>
+    <div id="boottext" style="opacity:.35;font-size:11px">LOADING</div>
+  </div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

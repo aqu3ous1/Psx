@@ -1,0 +1,558 @@
+import * as THREE from 'three';
+import {
+  tex, canvas, fill, rect, line, fbm, paintNoise, grain, speckle, stains,
+  edgeDarken, posterize, texFromCtx, makeRng, rgb, rgba, label, shade, hexToRgb, maskPaint,
+} from '../engine/tex.js';
+
+/*
+  The game's entire texture set, painted at load time.
+  ------------------------------------------------------------------
+  Albedos are authored at roughly overcast-daylight reflectance. Night
+  is applied by the light bake, not by painting everything black - that
+  keeps one texture set usable both in the pitch-dark field and under a
+  convenience store's fluorescent glare.
+
+  Sizes stay at 64 or 128 px. Anything sharper stops reading as PS1.
+*/
+
+// ----------------------------------------------------------- helpers
+/** Horizontal or vertical plank courses with per-board tonal variation. */
+function boards(c, rng, {
+  n = 6, vertical = false, base = 0x6b5a44, vary = 0.16, gap = '#2a2118',
+  gapW = 1, grainAmt = 0.5,
+} = {}) {
+  const S = c.canvas.width, H = c.canvas.height;
+  const span = vertical ? S : H;
+  const step = span / n;
+  for (let i = 0; i < n; i++) {
+    const t = (rng() - 0.5) * 2 * vary;
+    const col = shade(base, t);
+    if (vertical) rect(c, i * step, 0, Math.ceil(step), H, col);
+    else rect(c, 0, i * step, S, Math.ceil(step), col);
+    // wood grain streaks
+    const lines = 3 + ((rng() * 4) | 0);
+    for (let k = 0; k < lines; k++) {
+      const o = (rng() * step) | 0;
+      const a = 0.10 + rng() * 0.16 * grainAmt;
+      c.fillStyle = `rgba(0,0,0,${a})`;
+      if (vertical) c.fillRect(i * step + o, 0, 1, H);
+      else c.fillRect(0, i * step + o, S, 1);
+    }
+    if (vertical) rect(c, i * step, 0, gapW, H, gap);
+    else rect(c, 0, i * step, S, gapW, gap);
+  }
+}
+
+/** Offset course masonry / paving. */
+function bricks(c, rng, {
+  rows = 8, cols = 4, base = 0x8a857c, vary = 0.14, mortar = '#3b3833', mw = 1, offset = 0.5,
+} = {}) {
+  const S = c.canvas.width, H = c.canvas.height;
+  const bh = H / rows, bw = S / cols;
+  fill(c, mortar);
+  for (let r = 0; r < rows; r++) {
+    const ox = (r % 2) * bw * offset;
+    for (let i = -1; i <= cols; i++) {
+      const x = i * bw + ox;
+      rect(c, x + mw, r * bh + mw, bw - mw, bh - mw, shade(base, (rng() - 0.5) * 2 * vary));
+    }
+  }
+}
+
+/** Japanese roof tiles: rounded ridges running down the slope. */
+function kawara(c, rng, { cols = 8, base = 0x4a4c56, vary = 0.1 } = {}) {
+  const S = c.canvas.width, H = c.canvas.height;
+  fill(c, shade(base, -0.25));
+  const bw = S / cols;
+  for (let i = 0; i < cols; i++) {
+    const x = i * bw;
+    const t = (rng() - 0.5) * 2 * vary;
+    // pan
+    rect(c, x, 0, bw, H, shade(base, t - 0.06));
+    // raised ridge with a highlight edge
+    rect(c, x + bw * 0.72, 0, Math.max(1, bw * 0.28), H, shade(base, t + 0.16));
+    rect(c, x + bw * 0.70, 0, 1, H, shade(base, t - 0.4));
+    rect(c, x + bw * 0.98, 0, 1, H, shade(base, t - 0.35));
+  }
+  // horizontal course breaks
+  const rows = 4;
+  for (let r = 1; r < rows; r++) {
+    const y = (r / rows) * H;
+    c.fillStyle = 'rgba(0,0,0,0.35)';
+    c.fillRect(0, y, S, 1);
+    c.fillStyle = 'rgba(255,255,255,0.06)';
+    c.fillRect(0, y + 1, S, 1);
+  }
+}
+
+/** Corrugated metal - shutters, sheds, roofing. */
+function corrugate(c, rng, { cols = 16, base = 0x7b7a74, vary = 0.05, rust = 0 } = {}) {
+  const S = c.canvas.width, H = c.canvas.height;
+  const bw = S / cols;
+  for (let i = 0; i < cols; i++) {
+    const p = i / cols;
+    const shadeAmt = Math.sin(p * Math.PI * 2 * cols / cols) * 0;
+    rect(c, i * bw, 0, Math.ceil(bw), H, shade(base, (rng() - 0.5) * vary));
+    rect(c, i * bw, 0, 1, H, shade(base, -0.35));
+    rect(c, i * bw + Math.floor(bw / 2), 0, 1, H, shade(base, 0.18));
+  }
+  if (rust > 0) stains(c, rng, { count: 5 * rust, color: 'rgba(112,58,28,0.35)', min: 4, max: 14 });
+}
+
+/** Window grid: mullions over a fill, used for every lit/dark window. */
+function windowGrid(c, rng, {
+  cols = 2, rows = 2, frame = 0x3a3128, frameW = 3, glass = '#1b2028',
+  glow = null, inner = null,
+} = {}) {
+  const S = c.canvas.width, H = c.canvas.height;
+  fill(c, glass);
+  if (inner) inner(c, rng);
+  if (glow) {
+    const g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, glow[0]); g.addColorStop(1, glow[1]);
+    c.fillStyle = g; c.fillRect(0, 0, S, H);
+  }
+  c.fillStyle = `#${frame.toString(16).padStart(6, '0')}`;
+  c.fillRect(0, 0, S, frameW); c.fillRect(0, H - frameW, S, frameW);
+  c.fillRect(0, 0, frameW, H); c.fillRect(S - frameW, 0, frameW, H);
+  const mw = Math.max(1, frameW - 1);
+  for (let i = 1; i < cols; i++) c.fillRect((i / cols) * S - mw / 2, 0, mw, H);
+  for (let j = 1; j < rows; j++) c.fillRect(0, (j / rows) * H - mw / 2, S, mw);
+}
+
+// =====================================================================
+//  GROUND & NATURE
+// =====================================================================
+
+export const T = {};
+
+T.grass = () => tex('grass', 64, (c, rng) => {
+  const f = fbm(64, rng, { octaves: 4, base: 5 });
+  paintNoise(c, f, 0x36492c, 0x6d8046, { contrast: 1.55 });
+  const dirt = fbm(64, rng, { octaves: 3, base: 3, gain: 0.55 });
+  maskPaint(c, dirt, 0x6a5a3c, { threshold: 0.60, softness: 0.13, alpha: 0.9 });
+  const patch = fbm(64, rng, { octaves: 3, base: 2, gain: 0.6 });
+  maskPaint(c, patch, 0x2a3822, { threshold: 0.56, softness: 0.20, alpha: 0.55 });
+  const blades = fbm(64, rng, { octaves: 2, base: 22 });
+  maskPaint(c, blades, 0x39492c, { threshold: 0.58, softness: 0.16, alpha: 0.4 });
+  speckle(c, rng, { count: 260, colors: ['rgba(26,36,20,.5)', 'rgba(122,140,84,.35)', 'rgba(88,74,48,.4)'] });
+  grain(c, 24, rng);
+}, { levels: 20 });
+
+T.grassDry = () => tex('grassDry', 64, (c, rng) => {
+  const f = fbm(64, rng, { octaves: 4, base: 5 });
+  paintNoise(c, f, 0x4c4a2c, 0x7d7549, { contrast: 1.4 });
+  const dirt = fbm(64, rng, { octaves: 3, base: 4 });
+  maskPaint(c, dirt, 0x6f5d3e, { threshold: 0.58, softness: 0.12, alpha: 0.8 });
+  speckle(c, rng, { count: 220, colors: ['rgba(36,32,18,.5)', 'rgba(140,132,84,.3)'] });
+  grain(c, 26, rng);
+}, { levels: 20 });
+
+T.dirt = () => tex('dirt', 64, (c, rng) => {
+  const f = fbm(64, rng, { octaves: 4, base: 6 });
+  paintNoise(c, f, 0x4b3f2d, 0x7a6848, { contrast: 1.5 });
+  speckle(c, rng, { count: 300, colors: ['rgba(30,24,16,.5)', 'rgba(140,124,94,.35)', 'rgba(70,62,44,.5)'] });
+  // scattered pebbles
+  for (let i = 0; i < 26; i++) {
+    const x = (rng() * 64) | 0, y = (rng() * 64) | 0, s = 1 + ((rng() * 2) | 0);
+    rect(c, x, y, s, s, rng() > 0.5 ? 'rgba(150,142,124,.5)' : 'rgba(44,38,30,.6)');
+  }
+  grain(c, 22, rng);
+}, { levels: 18 });
+
+T.gravel = () => tex('gravel', 64, (c, rng) => {
+  fill(c, '#5a564d');
+  for (let i = 0; i < 900; i++) {
+    const x = (rng() * 64) | 0, y = (rng() * 64) | 0;
+    const s = 1 + ((rng() * 2.4) | 0);
+    const v = 0.45 + rng() * 0.55;
+    rect(c, x, y, s, s, rgb(120 * v, 116 * v, 104 * v));
+  }
+  grain(c, 20, rng);
+}, { levels: 16 });
+
+T.asphalt = () => tex('asphalt', 64, (c, rng) => {
+  const f = fbm(64, rng, { octaves: 4, base: 8 });
+  paintNoise(c, f, 0x33333a, 0x4a4a52, { contrast: 1.2 });
+  speckle(c, rng, { count: 700, colors: ['rgba(20,20,24,.5)', 'rgba(112,112,120,.3)', 'rgba(70,68,74,.4)'] });
+  // cracks
+  for (let i = 0; i < 3; i++) {
+    let x = rng() * 64, y = rng() * 64;
+    c.strokeStyle = 'rgba(18,18,22,.6)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(x, y);
+    for (let k = 0; k < 9; k++) { x += (rng() - 0.5) * 16; y += (rng() - 0.5) * 16; c.lineTo(x, y); }
+    c.stroke();
+  }
+  grain(c, 18, rng);
+}, { levels: 16 });
+
+T.paving = () => tex('paving', 64, (c, rng) => {
+  bricks(c, rng, { rows: 5, cols: 5, base: 0x817d76, vary: 0.15, mortar: '#3f3c37', mw: 1, offset: 0.5 });
+  speckle(c, rng, { count: 400, colors: ['rgba(40,38,34,.35)', 'rgba(160,156,148,.25)'] });
+  stains(c, rng, { count: 3, color: 'rgba(30,30,34,0.25)', min: 8, max: 20 });
+  grain(c, 16, rng);
+}, { levels: 18 });
+
+T.concrete = () => tex('concrete', 64, (c, rng) => {
+  const f = fbm(64, rng, { octaves: 4, base: 5 });
+  paintNoise(c, f, 0x5c5952, 0x77746c, { contrast: 0.9 });
+  stains(c, rng, { count: 5, color: 'rgba(46,44,40,0.3)', min: 6, max: 22 });
+  speckle(c, rng, { count: 200, colors: ['rgba(50,48,44,.3)', 'rgba(170,166,158,.25)'] });
+  grain(c, 16, rng);
+}, { levels: 18 });
+
+// =====================================================================
+//  ARCHITECTURE - exterior
+// =====================================================================
+
+T.woodDark = () => tex('woodDark', 64, (c, rng) => {
+  boards(c, rng, { n: 7, vertical: true, base: 0x4c3a28, vary: 0.2, gap: '#1d1610' });
+  stains(c, rng, { count: 4, color: 'rgba(18,14,10,0.35)', min: 6, max: 18 });
+  grain(c, 22, rng);
+}, { levels: 18 });
+
+T.woodPlank = () => tex('woodPlank', 64, (c, rng) => {
+  boards(c, rng, { n: 6, vertical: false, base: 0x7a6446, vary: 0.18, gap: '#2b2118' });
+  speckle(c, rng, { count: 90, colors: ['rgba(30,22,14,.35)'] });
+  grain(c, 20, rng);
+}, { levels: 18 });
+
+T.woodWeathered = () => tex('woodWeathered', 64, (c, rng) => {
+  boards(c, rng, { n: 8, vertical: true, base: 0x574c40, vary: 0.22, gap: '#221c16', grainAmt: 1.4 });
+  stains(c, rng, { count: 7, color: 'rgba(28,22,16,0.4)', min: 5, max: 20 });
+  speckle(c, rng, { count: 140, colors: ['rgba(24,18,12,.45)', 'rgba(120,110,96,.2)'] });
+  grain(c, 26, rng);
+}, { levels: 16 });
+
+T.kawara = () => tex('kawara', 64, (c, rng) => {
+  kawara(c, rng, { cols: 8, base: 0x4d505c });
+  stains(c, rng, { count: 4, color: 'rgba(28,30,26,0.35)', min: 6, max: 18 });
+  speckle(c, rng, { count: 120, colors: ['rgba(24,26,30,.4)', 'rgba(120,124,134,.2)'] });
+  grain(c, 18, rng);
+}, { levels: 18 });
+
+T.kawaraOld = () => tex('kawaraOld', 64, (c, rng) => {
+  kawara(c, rng, { cols: 8, base: 0x3f4048, vary: 0.16 });
+  stains(c, rng, { count: 8, color: 'rgba(40,44,30,0.4)', min: 5, max: 16 });
+  speckle(c, rng, { count: 200, colors: ['rgba(20,22,18,.45)', 'rgba(78,88,60,.3)'] });
+  grain(c, 24, rng);
+}, { levels: 16 });
+
+T.stucco = () => tex('stucco', 64, (c, rng) => {
+  const f = fbm(64, rng, { octaves: 5, base: 8 });
+  paintNoise(c, f, 0x9a9384, 0xb8b1a0, { contrast: 0.7 });
+  stains(c, rng, { count: 6, color: 'rgba(60,56,46,0.28)', min: 8, max: 24 });
+  speckle(c, rng, { count: 160, colors: ['rgba(70,66,58,.25)'] });
+  grain(c, 14, rng);
+}, { levels: 18 });
+
+T.shutter = () => tex('shutter', 64, (c, rng) => {
+  corrugate(c, rng, { cols: 20, base: 0x6d6a62, vary: 0.08, rust: 1 });
+  grain(c, 16, rng);
+}, { levels: 16 });
+
+T.rustMetal = () => tex('rustMetal', 64, (c, rng) => {
+  const f = fbm(64, rng, { octaves: 4, base: 6 });
+  paintNoise(c, f, 0x5b4a3a, 0x7d6a52, { contrast: 1.3 });
+  stains(c, rng, { count: 10, color: 'rgba(120,58,26,0.4)', min: 4, max: 16 });
+  speckle(c, rng, { count: 260, colors: ['rgba(40,28,18,.5)', 'rgba(150,80,40,.35)'] });
+  grain(c, 22, rng);
+}, { levels: 16 });
+
+T.cinderblock = () => tex('cinderblock', 64, (c, rng) => {
+  bricks(c, rng, { rows: 4, cols: 2, base: 0x7c786e, vary: 0.1, mortar: '#4a473f', mw: 2, offset: 0.5 });
+  speckle(c, rng, { count: 300, colors: ['rgba(50,48,42,.3)', 'rgba(150,146,138,.2)'] });
+  stains(c, rng, { count: 4, color: 'rgba(44,48,36,0.3)', min: 8, max: 20 });
+  grain(c, 16, rng);
+}, { levels: 16 });
+
+T.poleWood = () => tex('poleWood', 32, (c, rng) => {
+  boards(c, rng, { n: 3, vertical: true, base: 0x5b4a36, vary: 0.14, gap: '#3a2e22', gapW: 1 });
+  // banding for the pole's cylindrical shading, baked in
+  const g = c.createLinearGradient(0, 0, 32, 0);
+  g.addColorStop(0, 'rgba(0,0,0,0.45)'); g.addColorStop(0.35, 'rgba(255,255,255,0.10)');
+  g.addColorStop(0.7, 'rgba(0,0,0,0.05)'); g.addColorStop(1, 'rgba(0,0,0,0.5)');
+  c.fillStyle = g; c.fillRect(0, 0, 32, 32);
+  grain(c, 18, rng);
+}, { levels: 16 });
+
+T.poleConcrete = () => tex('poleConcrete', 32, (c, rng) => {
+  const f = fbm(32, rng, { octaves: 3, base: 5 });
+  paintNoise(c, f, 0x767268, 0x928d82, { contrast: 0.8 });
+  const g = c.createLinearGradient(0, 0, 32, 0);
+  g.addColorStop(0, 'rgba(0,0,0,0.5)'); g.addColorStop(0.35, 'rgba(255,255,255,0.12)');
+  g.addColorStop(1, 'rgba(0,0,0,0.55)');
+  c.fillStyle = g; c.fillRect(0, 0, 32, 32);
+  stains(c, rng, { count: 3, color: 'rgba(50,46,40,0.35)', min: 4, max: 12 });
+  grain(c, 14, rng);
+}, { levels: 16 });
+
+// =====================================================================
+//  WINDOWS
+// =====================================================================
+
+T.windowLit = () => tex('windowLit', 64, (c, rng) => {
+  windowGrid(c, rng, {
+    cols: 2, rows: 2, frame: 0x2e2419, frameW: 4, glass: '#ffd489',
+    glow: ['rgba(255,236,190,0.95)', 'rgba(240,176,86,0.85)'],
+    inner: (cc) => {
+      // suggestion of a room behind the paper screen
+      rect(cc, 0, 0, 64, 64, '#f7d79a');
+      cc.fillStyle = 'rgba(150,96,40,0.30)';
+      cc.fillRect(0, 40, 64, 24);
+    },
+  });
+  grain(c, 10, rng);
+}, { levels: 20 });
+
+T.windowLitWarm = () => tex('windowLitWarm', 64, (c, rng) => {
+  windowGrid(c, rng, {
+    cols: 3, rows: 2, frame: 0x241c14, frameW: 3, glass: '#e8b866',
+    glow: ['rgba(255,214,150,0.9)', 'rgba(206,140,60,0.9)'],
+  });
+  // a shadow crossing the glass - never explained
+  c.fillStyle = 'rgba(60,32,10,0.35)';
+  c.fillRect(20, 0, 14, 64);
+  grain(c, 12, rng);
+}, { levels: 20 });
+
+T.windowDark = () => tex('windowDark', 64, (c, rng) => {
+  windowGrid(c, rng, {
+    cols: 2, rows: 2, frame: 0x2a2219, frameW: 4, glass: '#16181f',
+    inner: (cc, r) => {
+      const f = fbm(64, r, { octaves: 3, base: 4 });
+      paintNoise(cc, f, 0x0d0f14, 0x252a34, { contrast: 1.2 });
+      // faint sky reflection across the top
+      cc.fillStyle = 'rgba(90,100,130,0.18)';
+      cc.fillRect(0, 0, 64, 22);
+    },
+  });
+  grain(c, 12, rng);
+}, { levels: 18 });
+
+T.windowShoji = () => tex('windowShoji', 64, (c, rng) => {
+  fill(c, '#d8cfae');
+  const f = fbm(64, rng, { octaves: 3, base: 6 });
+  paintNoise(c, f, 0xc4b894, 0xe6dcbc, { contrast: 0.7, alpha: 0.8 });
+  c.fillStyle = '#5c4c34';
+  for (let i = 0; i <= 4; i++) c.fillRect((i / 4) * 64 - 1, 0, 2, 64);
+  for (let j = 0; j <= 5; j++) c.fillRect(0, (j / 5) * 64 - 1, 64, 2);
+  c.fillRect(0, 0, 64, 3); c.fillRect(0, 61, 64, 3);
+  c.fillRect(0, 0, 3, 64); c.fillRect(61, 0, 3, 64);
+  stains(c, rng, { count: 4, color: 'rgba(90,70,40,0.25)', min: 5, max: 14 });
+  grain(c, 14, rng);
+}, { levels: 18 });
+
+// =====================================================================
+//  FOLIAGE SPRITES  (alpha cut-outs)
+// =====================================================================
+
+/** The spiky tufts that carpet both reference photographs. */
+function tuftSprite(key, { blades = 9, h = 0.92, color = 0x4a6034, tip = 0x7d9450, seed = 3, w = 32, hh = 32 }) {
+  return tex(key, w, (c, rng) => {
+    c.clearRect(0, 0, w, hh);
+    const cx = w / 2;
+    for (let i = 0; i < blades; i++) {
+      const t = i / (blades - 1);
+      const baseX = cx + (t - 0.5) * w * 0.78 + (rng() - 0.5) * 2;
+      const lean = (t - 0.5) * w * 0.55 + (rng() - 0.5) * 5;
+      const len = hh * h * (0.42 + rng() * 0.58);
+      const segs = 8;
+      let px = baseX, py = hh - 1;
+      const col = i % 3 === 0 ? tip : color;
+      for (let s = 1; s <= segs; s++) {
+        const f = s / segs;
+        const nx = baseX + lean * f * f;
+        const ny = hh - 1 - len * f;
+        const thick = Math.max(1, Math.round(2.1 * (1 - f * 0.85)));
+        const shadeF = 1 - f * 0.15;
+        c.fillStyle = rgb(((col >> 16) & 255) * shadeF, ((col >> 8) & 255) * shadeF, (col & 255) * shadeF);
+        // draw a short run between the two points
+        const steps = Math.max(1, Math.round(Math.hypot(nx - px, ny - py)));
+        for (let k = 0; k <= steps; k++) {
+          const xx = px + (nx - px) * (k / steps);
+          const yy = py + (ny - py) * (k / steps);
+          c.fillRect(Math.round(xx), Math.round(yy), thick, 1);
+        }
+        px = nx; py = ny;
+      }
+    }
+    // Darken only where blades already exist, so tufts sit into the
+    // ground without stamping an opaque bar across the base.
+    const img = c.getImageData(0, 0, w, hh);
+    const px = img.data;
+    for (let y = hh - 5; y < hh; y++) {
+      const f = 0.45 + 0.55 * ((hh - 1 - y) / 5);
+      for (let x = 0; x < w; x++) {
+        const o = (y * w + x) * 4;
+        if (px[o + 3] < 8) continue;
+        px[o] *= f; px[o + 1] *= f; px[o + 2] *= f;
+      }
+    }
+    c.putImageData(img, 0, 0);
+  }, { seed, posterize: true, levels: 14, height: hh });
+}
+
+T.tuft = () => tuftSprite('tuft', { blades: 11, color: 0x5c7440, tip: 0x8aa851, seed: 11 });
+T.tuftDry = () => tuftSprite('tuftDry', { blades: 9, color: 0x726c3c, tip: 0xa09a58, seed: 23 });
+T.tuftTall = () => tuftSprite('tuftTall', { blades: 13, h: 1.0, color: 0x4e6838, tip: 0x7d994a, seed: 37, w: 48, hh: 48 });
+
+T.deadBush = () => tex('deadBush', 32, (c, rng) => {
+  c.clearRect(0, 0, 32, 32);
+  const cx = 16, cy = 31;
+  const branch = (x, y, ang, len, depth) => {
+    if (depth <= 0 || len < 1.5) return;
+    const nx = x + Math.cos(ang) * len, ny = y + Math.sin(ang) * len;
+    const steps = Math.ceil(len);
+    c.fillStyle = depth > 2 ? '#3b3226' : '#4b4030';
+    for (let k = 0; k <= steps; k++) {
+      c.fillRect(Math.round(x + (nx - x) * k / steps), Math.round(y + (ny - y) * k / steps),
+        depth > 2 ? 2 : 1, 1);
+    }
+    branch(nx, ny, ang - 0.35 - rng() * 0.4, len * 0.7, depth - 1);
+    branch(nx, ny, ang + 0.35 + rng() * 0.4, len * 0.7, depth - 1);
+  };
+  branch(cx, cy, -Math.PI / 2, 11, 4);
+  branch(cx - 3, cy, -Math.PI / 2 - 0.4, 8, 3);
+  branch(cx + 3, cy, -Math.PI / 2 + 0.4, 8, 3);
+}, { posterize: false });
+
+T.leafCanopy = () => tex('leafCanopy', 64, (c, rng) => {
+  c.clearRect(0, 0, 64, 64);
+  const f = fbm(64, rng, { octaves: 3, base: 5 });
+  const img = c.getImageData(0, 0, 64, 64);
+  const d = img.data;
+  for (let i = 0; i < 64 * 64; i++) {
+    const x = i % 64, y = (i / 64) | 0;
+    const r = Math.hypot(x - 32, y - 34) / 30;
+    const v = f[i] - r * 0.75;
+    const o = i * 4;
+    if (v > 0.14) {
+      const l = 0.55 + f[i] * 0.7;
+      d[o] = 46 * l; d[o + 1] = 66 * l; d[o + 2] = 34 * l; d[o + 3] = 255;
+    } else d[o + 3] = 0;
+  }
+  c.putImageData(img, 0, 0);
+}, { posterize: false });
+
+// =====================================================================
+//  SIGNAGE
+// =====================================================================
+
+T.signStore = () => tex('signStore', 128, (c, rng) => {
+  fill(c, '#f2f2ea');
+  rect(c, 0, 0, 128, 7, '#1e7a48');
+  rect(c, 0, 7, 128, 5, '#e8542f');
+  rect(c, 0, 116, 128, 12, '#1e7a48');
+  label(c, 'STORE', 40, 62, { size: 30, color: '#1d6a42', weight: 'bold', font: 'Arial, sans-serif' });
+  label(c, '商店', 100, 62, { size: 30, color: '#1d6a42', weight: 'bold' });
+  speckle(c, rng, { count: 60, colors: ['rgba(120,120,110,.2)'] });
+  grain(c, 8, rng);
+}, { levels: 24, height: 128 });
+
+T.signRamen = () => tex('signRamen', 128, (c, rng) => {
+  fill(c, '#8e1c1c');
+  rect(c, 0, 0, 128, 4, '#f0d8a0');
+  rect(c, 0, 124, 128, 4, '#f0d8a0');
+  label(c, 'ラーメン', 64, 60, { size: 40, color: '#f6e6c0', weight: 'bold' });
+  stains(c, rng, { count: 5, color: 'rgba(30,8,8,0.4)', min: 6, max: 20 });
+  grain(c, 12, rng);
+}, { levels: 20, height: 128 });
+
+T.signTeishoku = () => tex('signTeishoku', 64, (c, rng) => {
+  fill(c, '#233042');
+  rect(c, 2, 2, 60, 60, '#2e3f56');
+  label(c, '定食', 32, 24, { size: 24, color: '#e9dcb4', weight: 'bold' });
+  label(c, '酒', 32, 48, { size: 20, color: '#d8b45c', weight: 'bold' });
+  grain(c, 12, rng);
+}, { levels: 20 });
+
+T.signTabako = () => tex('signTabako', 64, (c, rng) => {
+  fill(c, '#e3ddc8');
+  rect(c, 0, 0, 64, 5, '#b02c22');
+  label(c, 'たばこ', 32, 32, { size: 20, color: '#2b2b2b', weight: 'bold' });
+  stains(c, rng, { count: 4, color: 'rgba(90,80,50,0.3)', min: 4, max: 12 });
+  grain(c, 12, rng);
+}, { levels: 20 });
+
+T.signBusStop = () => tex('signBusStop', 64, (c, rng) => {
+  fill(c, '#dcdcd2');
+  c.strokeStyle = '#2b3a4a'; c.lineWidth = 3;
+  c.strokeRect(3, 3, 58, 58);
+  label(c, 'バス停', 32, 20, { size: 15, color: '#243444', weight: 'bold' });
+  c.fillStyle = '#243444';
+  c.fillRect(12, 32, 40, 2);
+  label(c, '福川', 32, 46, { size: 13, color: '#3a4a5a', weight: 'normal' });
+  stains(c, rng, { count: 5, color: 'rgba(70,70,60,0.28)', min: 4, max: 12 });
+  grain(c, 14, rng);
+}, { levels: 20 });
+
+T.signKeepOut = () => tex('signKeepOut', 64, (c, rng) => {
+  fill(c, '#d8cf9e');
+  rect(c, 0, 0, 64, 64, '#cdc394');
+  c.strokeStyle = '#7a2018'; c.lineWidth = 2; c.strokeRect(4, 4, 56, 56);
+  label(c, '立入禁止', 32, 26, { size: 15, color: '#7a2018', weight: 'bold' });
+  label(c, '危険', 32, 46, { size: 15, color: '#3a3020', weight: 'bold' });
+  stains(c, rng, { count: 8, color: 'rgba(60,50,30,0.35)', min: 4, max: 14 });
+  grain(c, 18, rng);
+}, { levels: 18 });
+
+T.vending = () => tex('vending', 64, (c, rng) => {
+  fill(c, '#c8453a');
+  rect(c, 0, 0, 64, 10, '#e8e4d8');
+  rect(c, 3, 12, 58, 30, '#f2efe4');
+  // product rows
+  for (let r = 0; r < 3; r++) {
+    for (let i = 0; i < 5; i++) {
+      const x = 5 + i * 11, y = 14 + r * 9;
+      rect(c, x, y, 8, 7, ['#3a6ec0', '#d8b03a', '#4aa060', '#c04a4a', '#e0e0d8'][(rng() * 5) | 0]);
+      rect(c, x, y, 8, 1, 'rgba(255,255,255,.4)');
+    }
+  }
+  rect(c, 3, 44, 58, 9, '#2a2a2e');
+  rect(c, 6, 46, 20, 5, '#5a6a7a');
+  rect(c, 3, 55, 58, 6, '#8a8a84');
+  grain(c, 10, rng);
+}, { levels: 22 });
+
+T.storeGlass = () => tex('storeGlass', 128, (c, rng) => {
+  // the fluorescent interior seen through the shopfront
+  fill(c, '#f4f2e0');
+  const g = c.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0, '#fbfaf0'); g.addColorStop(0.6, '#eae7d2'); g.addColorStop(1, '#cfcbb4');
+  c.fillStyle = g; c.fillRect(0, 0, 128, 128);
+  // ceiling strip lights
+  for (let i = 0; i < 3; i++) rect(c, 8 + i * 40, 6, 30, 4, '#ffffff');
+  // shelving silhouettes
+  for (let i = 0; i < 4; i++) {
+    const x = 6 + i * 31;
+    rect(c, x, 44, 24, 62, '#b9b5a0');
+    for (let r = 0; r < 4; r++) {
+      rect(c, x, 48 + r * 15, 24, 2, '#8e8b78');
+      for (let k = 0; k < 4; k++) {
+        rect(c, x + 1 + k * 6, 50 + r * 15, 4, 9,
+          ['#c8604a', '#5a80b4', '#d8c05a', '#6aa070', '#d0cbb8'][(rng() * 5) | 0]);
+      }
+    }
+  }
+  rect(c, 0, 106, 128, 22, '#d5d1bc');
+  grain(c, 8, rng);
+}, { levels: 24, height: 128 });
+
+// =====================================================================
+//  registry
+// =====================================================================
+
+const _built = {};
+/** Lazily build (and cache) a named texture. */
+export function texture(name) {
+  if (_built[name]) return _built[name];
+  const f = T[name];
+  if (!f) throw new Error(`unknown texture: ${name}`);
+  return (_built[name] = f());
+}
+export function preloadAll(onProgress) {
+  const names = Object.keys(T);
+  names.forEach((n, i) => { texture(n); onProgress?.((i + 1) / names.length, n); });
+  return names.length;
+}
