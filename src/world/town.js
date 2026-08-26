@@ -4,7 +4,7 @@ import { Occluders, pointLight, dirLight, spotLight } from '../engine/light.js';
 import { GroupSet, scatterTufts, utilityPole, powerLine, busStop, deadTree, leafTree, fenceRun, guardrail } from './props.js';
 import { conbini, shophouse, machiya, apartmentBlock, vendingMachine, jizo, transmissionPylon } from './buildings.js';
 import { assemble } from './assemble.js';
-import { makeSky, makeMountains } from '../engine/sky.js';
+import { makeSky, makeMountains, makeMist } from '../engine/sky.js';
 import { TOWN, FOG } from '../game/palette.js';
 
 /*
@@ -266,6 +266,9 @@ export function buildTown({ variant = 0, onProgress = null, storeOpen = true } =
   });
 
   group.add(makeSky(TOWN, { seed: 31 + variant * 7, stars: 210, clouds: 14, skirt: TOWN.fogFar }));
+  group.add(makeMist(TOWN, {
+    layers: 3, radius: 70, y: 0.4, spread: 1.0, seed: 11 + variant, opacity: 0.16,
+  }));
   group.add(makeMountains(TOWN, {
     radius: 170, y: -3, seed: 12,
     layers: [
@@ -280,5 +283,6 @@ export function buildTown({ variant = 0, onProgress = null, storeOpen = true } =
     layout: L, store, bounds: B,
     fog: { color: TOWN.fog, density: FOG.town },
     spawn: { x: L.home.doorX, z: L.home.doorZ, yaw: 0 },
+    navGoal: { x: L.stop.x, z: L.stop.z },
   };
 }

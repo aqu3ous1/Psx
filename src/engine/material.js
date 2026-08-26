@@ -39,17 +39,29 @@ export const PSXGlobals = {
   lightPos:    { value: Array.from({ length: MAX_DYN_LIGHTS }, () => new THREE.Vector3()) },
   lightColor:  { value: Array.from({ length: MAX_DYN_LIGHTS }, () => new THREE.Color(0, 0, 0)) },
   lightRange:  { value: new Float32Array(MAX_DYN_LIGHTS) },
+  lightDir:    { value: Array.from({ length: MAX_DYN_LIGHTS }, () => new THREE.Vector3(0, -1, 0)) },
+  // x = cos(cone half-angle), y = softness. x <= -1 means omnidirectional.
+  lightCone:   { value: Array.from({ length: MAX_DYN_LIGHTS }, () => new THREE.Vector2(-2, 0.2)) },
   numLights:   { value: 0 },
   time:        { value: 0 },
   exposure:    { value: 1.0 },
 };
 
-/** Set one of the shared dynamic light slots. */
-export function setDynLight(i, x, y, z, color, range, intensity = 1) {
+/**
+ * Set one of the shared dynamic light slots.
+ * `cone` turns it into a spot: { dx, dy, dz, angle, soft }.
+ */
+export function setDynLight(i, x, y, z, color, range, intensity = 1, cone = null) {
   if (i >= MAX_DYN_LIGHTS) return;
   PSXGlobals.lightPos.value[i].set(x, y, z);
   PSXGlobals.lightColor.value[i].set(color).multiplyScalar(intensity);
   PSXGlobals.lightRange.value[i] = range;
+  if (cone) {
+    PSXGlobals.lightDir.value[i].set(cone.dx, cone.dy, cone.dz).normalize();
+    PSXGlobals.lightCone.value[i].set(Math.cos(cone.angle), cone.soft ?? 0.35);
+  } else {
+    PSXGlobals.lightCone.value[i].set(-2, 0.2);
+  }
   if (i + 1 > PSXGlobals.numLights.value) PSXGlobals.numLights.value = i + 1;
 }
 export function clearDynLights() {
@@ -69,6 +81,8 @@ uniform vec3  uGrade;
 uniform vec3  uLightPos[${MAX_DYN_LIGHTS}];
 uniform vec3  uLightColor[${MAX_DYN_LIGHTS}];
 uniform float uLightRange[${MAX_DYN_LIGHTS}];
+uniform vec3  uLightDir[${MAX_DYN_LIGHTS}];
+uniform vec2  uLightCone[${MAX_DYN_LIGHTS}];
 uniform int   uNumLights;
 uniform float uFogDensity;
 uniform vec4  uTint;
@@ -129,6 +143,13 @@ void main() {
     float att = clamp(1.0 - dist / max(uLightRange[i], 0.001), 0.0, 1.0);
     att *= att;
     if (att <= 0.0) continue;
+    // spot cone, when this slot has one
+    vec2 cone = uLightCone[i];
+    if (cone.x > -1.5) {
+      float cd = dot(normalize(-d), uLightDir[i]);
+      att *= smoothstep(cone.x, cone.x + cone.y, cd);
+      if (att <= 0.0) continue;
+    }
     // Half-lambert wrap: PS1 lighting was blunt, and pitch-black backs
     // of objects read as holes rather than as shape.
     float ndl = dot(N, d / max(dist, 1e-4)) * 0.5 + 0.5;

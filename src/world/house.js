@@ -278,12 +278,17 @@ export function buildHouse({
   lights.push(pointLight(0, 1.7, H.genkan.cz + 1.6, 0x8ea0c8, 6.0, 0.5, { wrap: 0.7, shadow: false }));
   // the cellar is lit by nothing at all except the stairwell
   lights.push(pointLight(H.hatch.x, -0.3, H.hatch.z, 0x6a6858, 4.0, 0.35, { wrap: 0.8, shadow: false }));
+  // The cellar has no light of its own, but pure black geometry reads as
+  // a missing mesh rather than as darkness. This is just enough to give
+  // the walls an edge.
+  lights.push(pointLight(H.cellar.cx, H.cellar.y + 1.6, H.cellar.cz, 0x38404e,
+    9.0, 0.28, { wrap: 0.9, shadow: false }));
 
   occ.prepare();
   const group = assemble(G, {
     sky: 0x4a4854, bounce: 0x1a1820, skyIntensity: 0.42,
     lights, occluders: occ,
-    ao: { occluders: occ, radius: 2.2, strength: 0.6 }, onProgress,
+    ao: { occluders: occ, radius: 2.2, strength: 0.6 }, minLight: 0.035, onProgress,
   });
 
   // ---------------------------------------------------------- queries
@@ -318,6 +323,7 @@ export function buildHouse({
     fog: { color: 0x0b0910, density: FOG.interior },
     bounds: { x0: -12, x1: 12, z0: -16, z1: 11.4 },
     spawn: { x: H.entry.x, z: H.entry.z - 1.0, yaw: Math.PI },
+    navGoal: { x: H.hatch.x, z: H.hatch.z + 1.3 },
     layout: H,
   };
 }

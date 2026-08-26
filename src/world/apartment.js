@@ -97,6 +97,7 @@ export function buildApartment({ variant = 0, onProgress = null, lightOn = true 
     fog: { color: INTERIOR.fog, density: FOG.interior },
     bounds: { x0: -1.6, x1: 1.6, z0: -1.9, z1: 4.7 },
     spawn: { x: APT.futon.x - 0.2, z: APT.futon.z, yaw: Math.PI },
+    navGoal: { x: APT.door.x, z: APT.door.z - 0.6 },
     layout: APT,
   };
 }

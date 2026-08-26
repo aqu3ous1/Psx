@@ -48,8 +48,8 @@ export function buildMenus(g) {
     title: () => ({
       title: 'THE LAST STOP',
       subtitle: 'You fell asleep on the bus.',
-      dim: 0.88,
-      top: 74,
+      dim: 0.38,
+      top: 46,
       canBack: false,
       footer: 'W / S  SELECT      E  CONFIRM',
       items: [
@@ -88,6 +88,7 @@ export function buildMenus(g) {
     // ------------------------------------------------------ pause
     pause: () => ({
       title: 'PAUSED',
+      dim: 0.68,
       top: 76,
       footer: 'ESC  RESUME',
       items: [

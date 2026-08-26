@@ -8,7 +8,7 @@ import { materialFor, renderOrderFor, MAT } from '../game/materials.js';
 */
 export function assemble(G, {
   sky = 0x8e93b8, bounce = 0x2e2b3a, lights = [], occluders = null,
-  ao = null, skyIntensity = 1, clamp = 2.2, onProgress = null,
+  ao = null, skyIntensity = 1, clamp = 2.2, minLight = 0, onProgress = null,
 } = {}) {
   const group = new THREE.Group();
   const names = [];
@@ -21,7 +21,7 @@ export function assemble(G, {
     // lit window would be nonsense.
     if (!def.emissive || def.emissive < 1) {
       bakeLights(geo, {
-        sky, ground: bounce, skyIntensity, lights, occluders, ao, clamp,
+        sky, ground: bounce, skyIntensity, lights, occluders, ao, clamp, minLight,
       });
     }
     const m = new THREE.Mesh(geo, materialFor(name));

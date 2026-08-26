@@ -184,13 +184,62 @@ export class Game {
   }
 
   // ------------------------------------------------------- flow
-  start() {
-    this.mode = 'title';
-    this.openMenu('title');
+  async start() {
     this.loop();
+    await this.showTitleScene();
+  }
+
+  /**
+   * The title screen is not a black rectangle with a menu on it. It is
+   * the field, at a slow crawl toward the house, which is the image the
+   * whole game is about.
+   */
+  async showTitleScene() {
+    this.mode = 'title';
+    this.paused = true;
+    this.resetPost();
+    this.director.cancel();
+    await this.loadLevel('field', { withBus: false, lit: [true, true, true] });
+    this.titleCam = { t: 0 };
+    this.player.teleport(3.4, -22, 0.06);
+    this.player.eye = 1.62;
+    this.R.u.uFade.value = 1;
+    this.openMenu('title');
+    this.audio.loop('wind', { gain: 0.10, fade: 6 });
+    this.audio.loop('insects', { gain: 0.055, fade: 8 });
+    this.director.run(async (d) => {
+      await d.fadeIn(4.0);
+    });
+  }
+
+  updateTitleCam(dt) {
+    if (!this.titleCam || this.mode !== 'title') return;
+    const t = (this.titleCam.t += dt);
+    // a long slow dolly with a touch of drift, looped
+    const loop = 64;
+    const k = (t % loop) / loop;
+    this.player.pos.x = 3.4 + Math.sin(t * 0.045) * 2.2;
+    this.player.pos.z = -22 - k * 24;
+    this.player.pos.y = this.level ? this.level.groundAt(this.player.pos.x, this.player.pos.z) : 0;
+    // aim at the house rather than straight down the axis
+    const hz = this.level?.layout?.house?.z ?? -58;
+    const hx = this.level?.layout?.house?.x ?? 0;
+    const aim = Math.atan2(-(hx - this.player.pos.x), -(hz - this.player.pos.z));
+    // swing the aim left so the house sits in the right third, clear of
+    // the centred menu block
+    this.player.yaw = aim + 0.34 + Math.sin(t * 0.03) * 0.04;
+    // aim a little high so the house sits below the menu block
+    this.player.pitch = 0.055 + Math.sin(t * 0.021) * 0.012;
+    this.player.bobAmount = 0.12;
+    this.player.bobPhase = t * 1.1;
+    // fade the loop seam
+    const edge = Math.min(k, 1 - k);
+    if (edge < 0.04) this.R.u.uFade.value = 1 - edge / 0.04;
+    else if (this.R.u.uFade.value > 0 && this.director.waiters.length === 0) this.R.u.uFade.value = 0;
   }
 
   async beginChapter(n) {
+    this.titleCam = null;
     this.state.chapter = n;
     this.usedThisChapter.clear();
     this.closeAllMenus();
@@ -223,12 +272,9 @@ export class Game {
   toTitle() {
     this.director.cancel();
     this.audio.stopAllLoops(0.6);
-    this.disposeLevel();
-    this.resetPost();
     this.input.releaseLock();
-    this.mode = 'title';
     this.closeAllMenus();
-    this.openMenu('title');
+    this.showTitleScene();
   }
 
   // ------------------------------------------------------- menus
@@ -237,6 +283,11 @@ export class Game {
     if (!m) return;
     m.name = name;
     m.index = m.index ?? 0;
+    // never open with a disabled row selected
+    if (m.items[m.index]?.disabled) {
+      const i = m.items.findIndex(it => !it.disabled);
+      m.index = i >= 0 ? i : 0;
+    }
     this.menuStack.push(m);
     this.ui.showMenu(m);
     this.paused = true;
@@ -346,11 +397,18 @@ export class Game {
     if (this.torch.has && this.torch.on && slot < MAX_DYN_LIGHTS) {
       const p = this.player;
       const f = p.forward();
-      // Hand-held: sits slightly ahead of and below the eye, and lags
-      // the turn a touch so it feels carried rather than welded on.
-      setDynLight(slot++,
-        p.pos.x + f.x * 0.4, p.pos.y + p.eye - 0.18 + f.y * 0.3, p.pos.z + f.z * 0.4,
-        0xffd8a8, 6.2, 1.25 * this.torch.energy);
+      // Hand-held: sits ahead of and below the eye, and the aim lags the
+      // turn a touch so it feels carried rather than welded to the skull.
+      const t = this._torchDir || (this._torchDir = { x: f.x, y: f.y, z: f.z });
+      const k = Math.min(1, dt * 9);
+      t.x += (f.x - t.x) * k; t.y += (f.y - t.y) * k; t.z += (f.z - t.z) * k;
+      const ox = p.pos.x + f.x * 0.35, oy = p.pos.y + p.eye - 0.22, oz = p.pos.z + f.z * 0.35;
+      setDynLight(slot++, ox, oy, oz, 0xffd8a8, 8.5, 1.55 * this.torch.energy,
+        { dx: t.x, dy: t.y, dz: t.z, angle: 0.62, soft: 0.55 });
+      // a weak omni bleed so the beam is not a hole cut in nothing
+      if (slot < MAX_DYN_LIGHTS) {
+        setDynLight(slot++, ox, oy, oz, 0xd8c0a0, 3.4, 0.42 * this.torch.energy);
+      }
     }
     for (const f of this.flicker) {
       if (slot >= MAX_DYN_LIGHTS) break;
@@ -395,6 +453,7 @@ export class Game {
         this.sub.update(dt);
       } else {
         this.director.update(dt);
+        this.updateTitleCam(dt);
       }
 
       this.updateDynLights(dt);

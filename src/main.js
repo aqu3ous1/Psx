@@ -113,6 +113,31 @@ function buildDebug(game) {
   add('house_butsuma', 'house', {}, (l) => l(1.8, 1.60, -3.5, 7.5, 1.4, -5.0), true);
   add('house_genkan', 'house', {}, (l) => l(0, 1.60, 9.6, 0, 1.4, 0), true);
 
+  presets.title = async () => {
+    await game.showTitleScene();
+    game.director.cancel();          // skip the 4s fade-in for the shot
+    game.updateTitleCam(6);
+    game.R.u.uFade.value = 0;
+  };
+  presets.pause = async () => {
+    await game.loadLevel('field', {});
+    game.mode = 'play';
+    game.openMenu('pause');
+    game.R.u.uFade.value = 0;
+  };
+  presets.options = async () => {
+    await game.loadLevel('field', {});
+    game.mode = 'play';
+    game.openMenu('options');
+    game.R.u.uFade.value = 0;
+  };
+  presets.note = async () => {
+    await game.loadLevel('field', {});
+    game.mode = 'play';
+    game.readNote('last');
+    game.R.u.uFade.value = 0;
+  };
+
   return {
     ready: true,
     presets: () => Object.keys(presets),

@@ -4,7 +4,7 @@ import { Occluders, pointLight, dirLight, spotLight } from '../engine/light.js';
 import { GroupSet, farmhouse, deadTree, fenceRun, scatterTufts, utilityPole, powerLine, busStop, guardrail } from './props.js';
 import { busExterior } from './bus.js';
 import { assemble } from './assemble.js';
-import { makeSky } from '../engine/sky.js';
+import { makeSky, makeMist } from '../engine/sky.js';
 import { FIELD, FOG } from '../game/palette.js';
 import { texture } from '../game/textures.js';
 
@@ -254,6 +254,10 @@ export function buildField({
   // ---------------------------------------------------------- sky
   const skyGroup = makeSky(FIELD, { seed: 7 + variant * 13, stars: 200, clouds: 15, skirt: FIELD.fogFar });
   group.add(skyGroup);
+  group.add(makeMist(FIELD, {
+    layers: 4, radius: 80, y: 0.35, spread: 1.4, seed: 5 + variant,
+    opacity: 0.22 + variant * 0.035,
+  }));
 
   // ---------------------------------------------------------- colliders
   const colliders = [
@@ -293,6 +297,7 @@ export function buildField({
     fog: { color: FIELD.fog, density: fogDensity ?? FOG.field },
     bounds: B,
     spawn: { x: FIELD_LAYOUT.stop.x + 2.4, z: FIELD_LAYOUT.stop.z + 1.2, yaw: Math.PI },
+    navGoal: { x: H.x + 6.0, z: H.z + 1.0 },
   };
 }
 

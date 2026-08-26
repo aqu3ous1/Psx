@@ -142,6 +142,71 @@ export function makeSky(pal, opts = {}) {
   return group;
 }
 
+/*
+  Ground mist.
+  ------------------------------------------------------------------
+  A handful of large horizontal quads with a soft alpha cloud on them,
+  drifting slowly a metre or so above the ground. Costs nothing, and it
+  is the single cheapest way to make an empty field feel like it has
+  air in it.
+
+  Deliberately unlit and tinted off the fog colour so it reads as haze
+  catching the sky rather than as geometry.
+*/
+export function makeMist(pal, {
+  layers = 4, radius = 90, y = 0.5, spread = 1.1, seed = 5,
+  color = null, opacity = 0.26, speed = 0.004,
+} = {}) {
+  const rng = makeRng(seed);
+  const tex = mistTexture(seed);
+  const group = new THREE.Group();
+  for (let i = 0; i < layers; i++) {
+    const t = i / Math.max(1, layers - 1);
+    const mat = psxMaterial({
+      map: tex, emissive: 1, transparent: true, depthWrite: false,
+      color: color ?? pal.fogFar ?? pal.fog,
+      name: `mist${i}`, side: THREE.DoubleSide,
+      uvScroll: [speed * (0.6 + rng()), speed * (0.4 + rng()) * (i % 2 ? -1 : 1)],
+    });
+    mat.uniforms.uTint.value.w = opacity * (1 - t * 0.45);
+    const g = withAttrs(new THREE.PlaneGeometry(radius * 2, radius * 2, 6, 6).rotateX(-Math.PI / 2));
+    const m = new THREE.Mesh(g, mat);
+    m.position.y = y + t * spread;
+    m.renderOrder = 20 + i;
+    m.frustumCulled = false;
+    // each layer samples the cloud at a different scale and offset
+    const r = 2.2 + i * 1.3;
+    const uv = g.attributes.uv;
+    for (let k = 0; k < uv.count; k++) {
+      uv.setXY(k, uv.getX(k) * r + rng(), uv.getY(k) * r + rng());
+    }
+    uv.needsUpdate = true;
+    group.add(m);
+  }
+  group.userData.follow = true;
+  group.userData.isMist = true;
+  return group;
+}
+
+function mistTexture(seed) {
+  const c = canvas(128, 128);
+  const rng = makeRng(seed * 7 + 3);
+  const f = fbm(128, rng, { octaves: 5, base: 3, gain: 0.55 });
+  const img = c.getImageData(0, 0, 128, 128);
+  const d = img.data;
+  for (let i = 0; i < 128 * 128; i++) {
+    let a = (f[i] - 0.42) * 2.6;
+    a = a < 0 ? 0 : a > 1 ? 1 : a;
+    const o = i * 4;
+    d[o] = 255; d[o + 1] = 255; d[o + 2] = 255;
+    d[o + 3] = Math.round(a * 255);
+  }
+  c.putImageData(img, 0, 0);
+  const t = texFromCtx(c, { repeat: [1, 1] });
+  t.name = 'mist';
+  return t;
+}
+
 function withAttrs(geo) {
   const n = geo.attributes.position.count;
   geo.setAttribute('vcol', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3));

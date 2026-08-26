@@ -16,24 +16,27 @@ import { INTERIOR, FOG, NIGHT } from '../game/palette.js';
   rearmost seat, which is the furthest possible point from the door.
 */
 
-const LEN = 9.6, WID = 2.42, HGT = 2.18;
+// The aisle has to clear the player's 0.34 m radius with room to spare,
+// or the whole opening scene is a wall you cannot walk through.
+const LEN = 9.6, WID = 2.72, HGT = 2.18;
+const SEAT_X = 0.86, SEAT_W = 0.86;
 
 /** One double seat unit. */
 function seat(G, { x, z, rot = 0, y = 0 }) {
   const S = G.g('busSeat'), M = G.g('rustMetal');
   let g = S; g.push().translate(x, y, z).rotateY(rot);
   g.setUvScale(0.7);
-  g.translate(0, 0.46, 0).box(0.92, 0.10, 0.80, { sub: 1 });          // cushion
-  g.push().translate(0, 0.28, -0.36).box(0.92, 0.60, 0.11, { sub: 1.2 }).pop();  // back
+  g.translate(0, 0.46, 0).box(SEAT_W, 0.10, 0.80, { sub: 1 });          // cushion
+  g.push().translate(0, 0.28, -0.36).box(SEAT_W, 0.60, 0.11, { sub: 1.2 }).pop();  // back
   g.pop();
   g = M; g.push().translate(x, y, z).rotateY(rot);
   g.setUvScale(0.6); g.setColorHex(0x8a8880);
-  for (const sx of [-0.36, 0.36]) {
+  for (const sx of [-SEAT_W * 0.4, SEAT_W * 0.4]) {
     g.push().translate(sx, 0.21, 0.16).box(0.06, 0.42, 0.06, { sub: 0.5 }).pop();
     g.push().translate(sx, 0.21, -0.28).box(0.06, 0.42, 0.06, { sub: 0.5 }).pop();
   }
   // grab bar on the seat back
-  g.push().translate(0, 0.64, -0.36).box(0.86, 0.05, 0.05, { sub: 0.4 }).pop();
+  g.push().translate(0, 0.64, -0.36).box(SEAT_W - 0.06, 0.05, 0.05, { sub: 0.4 }).pop();
   g.setColorHex(0xffffff); g.pop();
 }
 
@@ -84,10 +87,10 @@ export function buildBusInterior({ variant = 0, onProgress = null } = {}) {
   // ---------------------------------------------------------- seating
   const rows = [-3.4, -2.5, -1.6, -0.7, 0.2, 1.1];
   for (const z of rows) {
-    seat(G, { x: -WID / 2 + 0.56, z, rot: 0 });
-    seat(G, { x: WID / 2 - 0.56, z, rot: 0 });
-    box(-WID / 2 + 0.56, z, 0.48, 0.42, 0, 0.9);
-    box(WID / 2 - 0.56, z, 0.48, 0.42, 0, 0.9);
+    seat(G, { x: -SEAT_X, z, rot: 0 });
+    seat(G, { x: SEAT_X, z, rot: 0 });
+    box(-SEAT_X, z, 0.40, 0.42, 0, 0.9);
+    box(SEAT_X, z, 0.40, 0.42, 0, 0.9);
   }
   // rear bench where the player wakes
   {
@@ -95,7 +98,7 @@ export function buildBusInterior({ variant = 0, onProgress = null } = {}) {
     S.push().translate(0, 0.46, -LEN / 2 + 0.62).box(WID - 0.24, 0.10, 0.78, { sub: 1.4 });
     S.push().translate(0, 0.34, -0.36).box(WID - 0.24, 0.72, 0.11, { sub: 1.4 }).pop();
     S.pop();
-    box(0, -LEN / 2 + 0.62, WID / 2, 0.44, 0, 0.9);
+    box(0, -LEN / 2 + 0.55, WID / 2, 0.37, 0, 0.9);
   }
 
   // ---------------------------------------------------------- front end
@@ -197,8 +200,9 @@ export function buildBusInterior({ variant = 0, onProgress = null } = {}) {
     groundAt: () => 0,
     surfaceAt: () => 'metal',
     fog: { color: 0x111016, density: FOG.bus },
-    bounds: { x0: -WID / 2 + 0.35, x1: WID / 2 - 0.35, z0: -LEN / 2 + 0.4, z1: LEN / 2 - 2.9 },
-    spawn: { x: 0, z: -LEN / 2 + 1.1, yaw: 0 },
+    bounds: { x0: -WID / 2 + 0.3, x1: WID / 2 - 0.3, z0: -LEN / 2 + 0.4, z1: LEN / 2 - 1.9 },
+    // yaw PI faces the front of the bus - you wake looking down the aisle
+    spawn: { x: 0, z: -LEN / 2 + 1.25, yaw: Math.PI },
     doorPos: { x: -WID / 2 + 0.3, z: LEN / 2 - 2.4 },
     dims: { LEN, WID, HGT },
   };

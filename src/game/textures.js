@@ -60,28 +60,29 @@ function bricks(c, rng, {
 }
 
 /** Japanese roof tiles: rounded ridges running down the slope. */
-function kawara(c, rng, { cols = 8, base = 0x4a4c56, vary = 0.1 } = {}) {
+function kawara(c, rng, { cols = 6, base = 0x4a4c56, vary = 0.1 } = {}) {
   const S = c.canvas.width, H = c.canvas.height;
-  fill(c, shade(base, -0.25));
+  fill(c, shade(base, -0.3));
   const bw = S / cols;
   for (let i = 0; i < cols; i++) {
     const x = i * bw;
     const t = (rng() - 0.5) * 2 * vary;
     // pan
-    rect(c, x, 0, bw, H, shade(base, t - 0.06));
-    // raised ridge with a highlight edge
-    rect(c, x + bw * 0.72, 0, Math.max(1, bw * 0.28), H, shade(base, t + 0.16));
-    rect(c, x + bw * 0.70, 0, 1, H, shade(base, t - 0.4));
-    rect(c, x + bw * 0.98, 0, 1, H, shade(base, t - 0.35));
+    rect(c, x, 0, bw, H, shade(base, t - 0.10));
+    // raised ridge with a bright crown and a hard shadow either side
+    rect(c, x + bw * 0.66, 0, Math.max(1, bw * 0.30), H, shade(base, t + 0.26));
+    rect(c, x + bw * 0.70, 0, Math.max(1, bw * 0.14), H, shade(base, t + 0.42));
+    rect(c, x + bw * 0.62, 0, 2, H, shade(base, t - 0.5));
+    rect(c, x + bw * 0.96, 0, 2, H, shade(base, t - 0.45));
   }
-  // horizontal course breaks
+  // horizontal course breaks - the overlapping lip of each row
   const rows = 4;
-  for (let r = 1; r < rows; r++) {
+  for (let r = 0; r < rows; r++) {
     const y = (r / rows) * H;
-    c.fillStyle = 'rgba(0,0,0,0.35)';
-    c.fillRect(0, y, S, 1);
-    c.fillStyle = 'rgba(255,255,255,0.06)';
-    c.fillRect(0, y + 1, S, 1);
+    c.fillStyle = 'rgba(0,0,0,0.48)';
+    c.fillRect(0, y, S, 2);
+    c.fillStyle = 'rgba(255,255,255,0.13)';
+    c.fillRect(0, y + 2, S, 1);
   }
 }
 
@@ -698,16 +699,28 @@ T.plasterOld = () => tex('plasterOld', 64, (c, rng) => {
 
 T.wallpaper = () => tex('wallpaper', 64, (c, rng) => {
   fill(c, '#a89c80');
-  // faded vertical stripe pattern
   for (let i = 0; i < 8; i++) {
-    rect(c, i * 8, 0, 4, 64, shade(0xa89c80, i % 2 ? 0.06 : -0.05));
+    rect(c, i * 8, 0, 4, 64, shade(0xa89c80, i % 2 ? 0.07 : -0.06));
   }
-  const damp = fbm(64, rng, { octaves: 3, base: 3 });
-  maskPaint(c, damp, 0x6e6046, { threshold: 0.55, softness: 0.2, alpha: 0.65 });
-  stains(c, rng, { count: 8, color: 'rgba(64,48,28,0.32)', min: 6, max: 22 });
-  // peeling seam
-  rect(c, 40, 0, 2, 64, 'rgba(40,32,22,.5)');
-  grain(c, 16, rng);
+  // sun-bleached band across the top, damp bloom rising from the bottom
+  const bleach = c.createLinearGradient(0, 0, 0, 64);
+  bleach.addColorStop(0, 'rgba(214,204,178,0.30)');
+  bleach.addColorStop(0.45, 'rgba(214,204,178,0.0)');
+  bleach.addColorStop(0.78, 'rgba(70,58,38,0.10)');
+  bleach.addColorStop(1, 'rgba(52,42,26,0.34)');
+  c.fillStyle = bleach; c.fillRect(0, 0, 64, 64);
+  const damp = fbm(64, rng, { octaves: 4, base: 3 });
+  maskPaint(c, damp, 0x6b5c42, { threshold: 0.56, softness: 0.18, alpha: 0.6 });
+  const mould = fbm(64, rng, { octaves: 3, base: 9 });
+  maskPaint(c, mould, 0x4a4634, { threshold: 0.70, softness: 0.10, alpha: 0.5 });
+  stains(c, rng, { count: 7, color: 'rgba(64,48,28,0.30)', min: 6, max: 22 });
+  // a seam where two lengths meet, lifting at one edge
+  rect(c, 40, 0, 1, 64, 'rgba(40,32,22,.55)');
+  rect(c, 41, 0, 2, 64, 'rgba(196,186,160,.35)');
+  for (let y = 0; y < 64; y += 2) {
+    if (rng() > 0.72) rect(c, 41, y, 3 + ((rng() * 3) | 0), 2, 'rgba(150,140,116,.5)');
+  }
+  grain(c, 18, rng);
 }, { levels: 18 });
 
 T.ceilingBoard = () => tex('ceilingBoard', 64, (c, rng) => {

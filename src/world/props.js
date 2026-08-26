@@ -34,7 +34,7 @@ export class GroupSet {
 export function farmhouse(G, {
   x = 0, y = 0, z = 0, rot = 0,
   w = 10.2, h = 3.0, d = 7.6,
-  roofH = 2.05, overhang = 0.62,
+  roofH = 2.45, overhang = 0.66,
   lit = [true, true, true],
   occluders = null, doorOpen = false, engawa = true,
 } = {}) {
@@ -53,7 +53,13 @@ export function farmhouse(G, {
 
   // --- roof ---
   b = place(K); b.setUvScale(1.5);
-  b.translate(0, 0.40 + h, 0).hipRoof(w, roofH, d, 0.30, { overhang, uvScale: 1.5 }).pop();
+  b.translate(0, 0.40 + h, 0).hipRoof(w, roofH, d, 0.24, { overhang, uvScale: 1.5 }).pop();
+  // Ridge cap. Without it the hip roof reads as a smooth dark hill;
+  // the capped ridge is what makes it read as a ROOF at fifty metres,
+  // which is the only distance that matters here.
+  b = place(K); b.setUvScale(0.8); b.setColorHex(0xc4c0b4);
+  b.translate(0, 0.40 + h + roofH, 0).box(w * 0.24 + 0.5, 0.26, 0.42, { sub: 0.5 });
+  b.setColorHex(0xffffff).pop();
   b = place(P); b.setUvScale(2); b.setColorHex(0x5a4a36);
   b.translate(0, 0.40 + h - 0.08, 0)
     .box(w + overhang * 2, 0.18, d + overhang * 2, { sub: 0.4, faces: { top: false } });

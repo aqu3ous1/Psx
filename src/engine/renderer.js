@@ -135,7 +135,8 @@ void main(){
   // same 15-bit image as the world, but after the fade so text can be
   // read over black.
   if (uUI > 0.0) {
-    vec4 ui = texture2D(tUI, vUv);
+    // The UI canvas has row 0 at the top; sample it flipped.
+    vec4 ui = texture2D(tUI, vec2(vUv.x, 1.0 - vUv.y));
     col = mix(col, ui.rgb, ui.a * uUI);
   }
 
