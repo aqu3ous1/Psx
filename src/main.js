@@ -105,6 +105,10 @@ function buildDebug(game) {
   add('field_close', 'field', {}, (l) => l(0.5, 1.62, -46, 0, 2.2, -58));
   add('field_stop', 'field', { withBus: true }, (l) => l(14.5, 1.62, 7.5, 3.5, 1.7, 0.6));
   add('field_bus_side', 'field', { withBus: true }, (l) => l(2.0, 1.62, 8.5, 2.2, 1.6, 0.6));
+  // ground-level looks, for checking the road/verge layering
+  add('field_ground', 'field', {}, (l) => l(2.0, 1.62, 12, 2.0, 0.0, -6));
+  add('town_ground', 'town', {}, (l) => l(6.0, 1.62, 10, 6.0, 0.0, -6));
+  add('town_danchi', 'town', {}, (l) => l(44, 1.62, 2, 58, 5.0, -14));
   add('town_ref', 'town', {}, (l) => l(-3, 1.60, 21, 26, 3.4, -9));
   add('town_store', 'town', {}, (l) => l(20, 1.62, 6, 26, 2.4, -8));
   add('town_west', 'town', {}, (l) => l(14, 1.62, 8, -22, 3.0, -8));
@@ -116,6 +120,8 @@ function buildDebug(game) {
   add('bus_aisle', 'bus', {}, (l) => l(0, 1.66, -1.0, -1.0, 1.1, 2.6));
   add('apt_room', 'apartment', { lightOn: true }, (l) => l(0.2, 1.60, 1.7, 0.4, 1.2, -2.0));
   add('apt_dark', 'apartment', { lightOn: false }, (l) => l(0.2, 1.60, 1.7, 0.4, 1.2, -2.0));
+  add('apt_door', 'apartment', { lightOn: true }, (l) => l(0.4, 1.60, 2.9, -1.3, 1.2, 5.0));
+  add('apt_kitchen', 'apartment', { lightOn: true }, (l) => l(0.9, 1.60, 4.2, -0.9, 1.3, 1.0));
   add('house_hall', 'house', {}, (l) => l(0, 1.60, 5.2, 0, 1.4, -6), true);
   add('house_front', 'house', {}, (l) => l(2.0, 1.60, 2.5, 9.0, 1.5, 3.6), true);
   add('house_kitchen', 'house', {}, (l) => l(-2.0, 1.60, 2.5, -9.0, 1.4, 3.0), true);

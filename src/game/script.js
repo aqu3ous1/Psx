@@ -667,7 +667,7 @@ function setupRoom(d, { night }) {
   });
   if (night >= 2) {
     d.interact({
-      x: 1.7, y: 1.5, z: APT.kitchen.cz - 0.4, radius: 1.8, label: 'The mirror',
+      x: -1.7, y: 1.5, z: APT.kitchen.cz + 0.5, radius: 1.8, label: 'The mirror',
       onUse: () => {
         d.flash('face', { frames: 1, amount: 0.75 });
         g.audio.staticBurst({ dur: 0.16, gain: 0.2 });

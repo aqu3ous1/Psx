@@ -387,6 +387,70 @@ export function apartmentBlock(G, {
     }
   }
 
+  /*
+    Flank detail. A concrete block with nothing on its sides reads as an
+    untextured box no matter how good the material is - what sells it is
+    the plumbing: downpipes, the vertical expansion joint, extract vents,
+    and the aircon boxes on every floor.
+  */
+  {
+    const M2 = G.g('rustMetal');
+    for (const sx of [-1, 1]) {
+      const px = sx * (w / 2 + 0.10);
+      // downpipe running the full height, with brackets
+      b = place(M2); b.setUvScale(1.2); b.setColorHex(0x8a867e);
+      b.push().translate(px, H / 2, d / 2 - 1.1).cylinder(0.09, H, 6, { cap: false }).pop();
+      for (let f = 0; f < floors; f++) {
+        b.push().translate(px, f * floorH + 1.2, d / 2 - 1.1)
+          .box(0.16, 0.07, 0.16, { sub: 0.3 }).pop();
+      }
+      // a shorter waste stack toward the back
+      b.push().translate(px, H / 2, -d / 2 + 1.4).cylinder(0.07, H - 0.6, 6, { cap: false }).pop();
+      b.setColorHex(0xffffff).pop();
+
+      // extract vents, one per floor, staggered
+      b = place(G.g('acUnit')); b.setUvScale(0.8);
+      for (let f = 0; f < floors; f++) {
+        b.push().translate(px + sx * 0.16, f * floorH + floorH * 0.62, (f % 2 ? 1 : -1) * 1.9)
+          .box(0.34, 0.44, 0.62, { sub: 0.6 }).pop();
+      }
+      b.pop();
+
+      // small obscure-glazed stair/bathroom windows
+      b = place(G.g('windowDark'));
+      for (let f = 0; f < floors; f++) {
+        b.push().translate(px + sx * 0.02, f * floorH + floorH * 0.58, 0.2)
+          .rotateY(sx > 0 ? -Math.PI / 2 : Math.PI / 2)
+          .wall(0.75, 0.6, { uvRect: [0, 0, 1, 1], sub: 1 }).pop();
+      }
+      b.pop();
+    }
+    // vertical expansion joint down the middle of each flank
+    b = place(G.g('concrete')); b.setUvScale(1.0); b.setColorHex(0x6a665e);
+    for (const sx of [-1, 1]) {
+      b.push().translate(sx * (w / 2 + 0.03), H / 2, -0.8)
+        .box(0.06, H, 0.14, { sub: 0.5 }).pop();
+    }
+    // floor bands, which break the flank up horizontally
+    b.setColorHex(0x8e8a82);
+    for (let f = 1; f < floors; f++) {
+      b.push().translate(0, f * floorH - 0.1, 0).box(w + 0.12, 0.16, d + 0.12, { sub: 0.4 }).pop();
+    }
+    b.setColorHex(0xffffff).pop();
+
+    // rear: a run of vents and a fire escape ladder
+    b = place(M2); b.setUvScale(0.9); b.setColorHex(0x7e7a72);
+    b.push().translate(w * 0.28, H / 2, -d / 2 - 0.12);
+    for (let i = 1; i < Math.floor(H / 0.34); i++) {
+      b.push().translate(0, -H / 2 + i * 0.34, 0).box(0.5, 0.05, 0.05, { sub: 0.3 }).pop();
+    }
+    for (const sx2 of [-0.24, 0.24]) {
+      b.push().translate(sx2, 0, 0).box(0.06, H, 0.06, { sub: 0.4 }).pop();
+    }
+    b.pop();
+    b.setColorHex(0xffffff).pop();
+  }
+
   // external stair tower on the -X end
   if (stair) {
     b = place(CC); b.setUvScale(2.2); b.setColorHex(0x807c74);

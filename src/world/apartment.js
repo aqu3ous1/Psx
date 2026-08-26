@@ -64,13 +64,18 @@ export function buildApartment({ variant = 0, onProgress = null, lightOn = true 
   tansu(G, { x: 1.35, z: 1.4, rot: -Math.PI / 2, w: 1.1, d: 0.45, h: 1.2, colliders });
   shelfUnit(G, { x: -1.5, z: 1.55, rot: Math.PI / 2, w: 0.9, d: 0.3, h: 1.3, shelves: 3, colliders });
 
-  sink(G, { x: -1.0, z: K.cz + 0.9, rot: Math.PI, colliders });
-  stove(G, { x: 0.35, z: K.cz + 1.0, rot: Math.PI, colliders });
-  cardboard(G, { x: 1.35, z: K.cz + 0.9, stack: 2, colliders, s: 0.42 });
+  // Galley layout down the east wall. Anything on the south wall stands
+  // in front of the front door, which is the one thing in the flat you
+  // have to be able to reach.
+  sink(G, { x: 1.42, z: K.cz + 0.3, rot: -Math.PI / 2, colliders });
+  stove(G, { x: 1.46, z: K.cz - 0.9, rot: -Math.PI / 2, colliders });
+  // out of the kitchen entirely: it is too narrow to hold anything on
+  // the line between the doorway and the front door
+  cardboard(G, { x: -1.42, z: -0.2, stack: 2, colliders, s: 0.42 });
 
   wallPaper(G, { x: 1.75, z: -0.4, y: 1.55, rot: -Math.PI / 2, w: 0.34, h: 0.46, group: 'calendar' });
   wallPaper(G, { x: -1.75, z: -0.9, y: 1.6, rot: Math.PI / 2, w: 0.4, h: 0.55, group: 'posterOld' });
-  mirror(G, { x: 1.72, z: K.cz - 0.4, y: 1.5, rot: -Math.PI / 2, w: 0.4, h: 0.6 });
+  mirror(G, { x: -1.76, z: K.cz + 0.5, y: 1.5, rot: Math.PI / 2, w: 0.4, h: 0.6 });
   bulb(G, { x: 0, z: 0, y: M.h, drop: 0.42, on: lightOn });
   bulb(G, { x: 0, z: K.cz, y: K.h, drop: 0.3, on: lightOn });
 
