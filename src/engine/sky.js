@@ -207,6 +207,34 @@ function mistTexture(seed) {
   return t;
 }
 
+/**
+ * A wooded horizon: an open cylinder wrapped with a tree-row cut-out.
+ * Baked flat rather than lit, and fogged like everything else so it
+ * sits at the right depth.
+ */
+export function makeTreeline(texture, {
+  radius = 96, height = 11, y = -1.4, repeat = 14, color = 0x8e9aa4, segments = 40,
+} = {}) {
+  const geo = new THREE.CylinderGeometry(radius, radius, height, segments, 1, true);
+  geo.scale(-1, 1, 1);
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * repeat);
+  uv.needsUpdate = true;
+  withAttrs(geo);
+  const mat = psxMaterial({
+    map: texture, color, alphaTest: 0.5, side: THREE.DoubleSide,
+    name: 'treeline', depthWrite: true,
+  });
+  const m = new THREE.Mesh(geo, mat);
+  m.position.y = y + height / 2;
+  m.renderOrder = -50;
+  m.frustumCulled = false;
+  const g = new THREE.Group();
+  g.add(m);
+  g.userData.follow = true;
+  return g;
+}
+
 function withAttrs(geo) {
   const n = geo.attributes.position.count;
   geo.setAttribute('vcol', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3));

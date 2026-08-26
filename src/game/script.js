@@ -487,10 +487,12 @@ async function ch5(d) {
   d.audio.loop('drone', { gain: 0.05, fade: 8 });
   d.game.torch.has = true;
   d.game.torch.on = true;
+  d.ui.flashNotice('TORCH   [ F ]', 4);
   d.setSubliminal(0.3);
   await d.fadeIn(3.0);
   await d.title('FUKUGAWA', 'V.  Home', 4.2);
-  d.setObjective('Look through the house   [ F ]  light');
+  await d.line('My phone still has a little light in it. Not much.', { style: 'thought' });
+  d.setObjective('Look through the house');
 
   setupHouse(d);
 
@@ -500,8 +502,10 @@ async function ch5(d) {
   await d.wait(2.0);
   await d.setFear(0.35, 8);
 
-  // wait until enough of the house has been read
-  await d.waitUntil(() => d.game.usedThisChapter.has('cellar-hatch'));
+  // Wait until the player has both found the way down and taken it.
+  // Gating on the interaction alone would strand anyone who walked down
+  // the stairs without pressing anything.
+  await d.waitUntil(() => d.game.usedThisChapter.has('cellar-hatch') || d.player.pos.y < -0.6);
 
   // ---- the cellar ----
   d.setObjective('Go down');
@@ -810,6 +814,24 @@ async function runNight(d, {
 
 function setupHouse(d) {
   const H = HOUSE;
+  const lvl = d.level;
+
+  // The three sliding doors off the corridor. Without these the altar
+  // room, the bathroom and the whole cellar are sealed off.
+  const door = (id, x, z, label) => d.interact({
+    x, y: 1.15, z, radius: 2.4, label, id: `door-${id}`, priority: 1,
+    onUse: (it, g) => {
+      if (lvl.openDoor(id)) {
+        g.audio.slideDoor({ dur: 0.8, pan: 0 });
+        it.label = 'Open';
+        it.enabled = false;
+      }
+    },
+  });
+  door('butsuma', H.hall.cx + H.hall.w / 2 - 0.4, -3.5, 'Slide it open');
+  door('bath', H.hall.cx - H.hall.w / 2 + 0.4, -3.5, 'Slide it open');
+  door('back', H.hall.cx, H.hall.cz - H.hall.d / 2 + 0.5, 'Slide it open');
+
   d.interact({
     x: H.front.cx + 1.4, y: 1.7, z: H.front.cz - H.front.d / 2 + 0.3, radius: 2.4,
     label: 'A photograph', id: 'photo',
@@ -846,7 +868,7 @@ function setupHouse(d) {
       { style: 'thought', dur: 7 }),
   });
   d.interact({
-    x: H.hatch.x, y: -0.2, z: H.hatch.z + 1.3, radius: 2.6,
+    x: H.hatch.x, y: 0.4, z: H.hatch.z + H.hatch.d / 2 + 0.5, radius: 2.6,
     label: 'Go down', id: 'cellar-hatch', priority: 2,
   });
   d.interact({

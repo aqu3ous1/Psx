@@ -33,7 +33,7 @@ export const DEFAULT_OPTS = {
   volSfx: 1.0,
   volAmb: 1.0,
   volMusic: 1.0,
-  subtitles: true,
+  textSpeed: 1.0,
   fov: 62,
   headBob: 1,
 };

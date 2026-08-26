@@ -144,7 +144,8 @@ export function buildMenus(g) {
         opt('AMBIENCE', () => O().volAmb, (v) => { O().volAmb = v; apply(); }, { step: 0.1 }),
         opt('EFFECTS', () => O().volSfx, (v) => { O().volSfx = v; apply(); }, { step: 0.1 }),
         opt('MUSIC', () => O().volMusic, (v) => { O().volMusic = v; apply(); }, { step: 0.1 }),
-        toggle('SUBTITLES', () => O().subtitles, (v) => { O().subtitles = v; apply(); }),
+        opt('TEXT SPEED', () => O().textSpeed, (v) => { O().textSpeed = v; apply(); },
+          { step: 0.25, min: 0.5, max: 2.5, fmt: (v) => (v === 1 ? 'NORMAL' : `${v.toFixed(2)}x`) }),
         {
           label: 'RESET TO DEFAULTS',
           onSelect: () => { Object.assign(O(), DEFAULT_OPTS); apply(); },

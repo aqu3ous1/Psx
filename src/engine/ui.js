@@ -46,6 +46,7 @@ export class UI {
     this.doc = null;          // {title, from, body}
     this.dirty = true;
     this.scale = 1;
+    this.textSpeed = 1;      // multiplier on how long lines stay up
     this._lastKey = '';
   }
 
@@ -57,7 +58,7 @@ export class UI {
 
   // ------------------------------------------------------- content API
   say(text, { speaker = null, dur = null, style = 'speech' } = {}) {
-    const d = dur ?? Math.max(1.8, 0.9 + text.length * 0.055);
+    const d = (dur ?? Math.max(1.8, 0.9 + text.length * 0.055)) * (this.textSpeed ?? 1);
     this.subtitle = { text, speaker, t: 0, dur: d, style };
     this.dirty = true;
   }

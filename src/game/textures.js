@@ -438,6 +438,39 @@ T.leafCanopy = () => tex('leafCanopy', 64, (c, rng) => {
   c.putImageData(img, 0, 0);
 }, { posterize: false });
 
+T.treeline = () => tex('treeline', 256, (c, rng) => {
+  // A row of trees as one alpha cut-out. Wrapped around a distant ring
+  // this reads as a wooded horizon for the price of two triangles per
+  // segment, which is exactly the trade the era made.
+  c.clearRect(0, 0, 256, 64);
+  const H = 64;
+  const skyline = new Float32Array(256);
+  for (let i = 0; i < 12; i++) {
+    const cx = rng() * 256;
+    const w = 12 + rng() * 34;
+    const h = 18 + rng() * 34;
+    for (let x = -w; x <= w; x++) {
+      const px = ((cx + x) | 0 + 256) % 256;
+      const t = 1 - Math.abs(x) / w;
+      const bump = h * Math.pow(t, 0.55) * (0.82 + rng() * 0.36);
+      if (bump > skyline[px]) skyline[px] = bump;
+    }
+  }
+  const img = c.getImageData(0, 0, 256, 64);
+  const d = img.data;
+  for (let x = 0; x < 256; x++) {
+    const top = H - Math.max(6, skyline[x] + (rng() - 0.5) * 3);
+    for (let y = 0; y < H; y++) {
+      const o = (y * 256 + x) * 4;
+      if (y < top) { d[o + 3] = 0; continue; }
+      // slightly lighter at the crown so the mass is not a flat block
+      const f = 0.72 + ((y - top) / Math.max(1, H - top)) * 0.28 + (rng() - 0.5) * 0.10;
+      d[o] = 34 * f; d[o + 1] = 40 * f; d[o + 2] = 34 * f; d[o + 3] = 255;
+    }
+  }
+  c.putImageData(img, 0, 0);
+}, { posterize: true, levels: 10, height: 64 });
+
 // =====================================================================
 //  SIGNAGE
 // =====================================================================

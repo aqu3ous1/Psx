@@ -18,7 +18,10 @@ fs.mkdirSync(OUT, { recursive: true });
 const CHAPTER = Number(process.argv[2] ?? 0);
 const SECONDS = Number(process.argv[3] ?? 90);
 
-const server = spawn('npx', ['vite', '--port', String(PORT), '--host', '127.0.0.1', '--strictPort'],
+// Serve the built bundle rather than the dev server: HMR would swap
+// modules out from under a running playthrough and wipe the debug hook.
+const server = spawn('npx',
+  ['vite', 'preview', '--port', String(PORT), '--host', '127.0.0.1', '--strictPort', '--outDir', 'dist'],
   { stdio: ['ignore', 'pipe', 'pipe'] });
 let log = '';
 server.stdout.on('data', d => { log += d; });
@@ -76,14 +79,31 @@ const run = async () => {
         // pick a nav target: progress interactables first, then any
         let best = null, bestScore = -1e9;
         for (const it of g.interacts.list) {
-          if (!it.enabled || (it.once && it.used) || it.used) continue;
+          if (!it.enabled || it.used) continue;
           const d = Math.hypot(it.x - p.pos.x, it.z - p.pos.z);
           const score = (it.priority || 0) * 100 - d;
           if (score > bestScore) { bestScore = score; best = it; }
         }
-        // fall back to the level's declared goal so the bot keeps walking
         const tgt = best || g.level?.navGoal;
-        if (tgt) {
+
+        // Stuck handling: walking into a pole registers full velocity but
+        // zero displacement, so detect on displacement and commit to a
+        // detour heading for a while instead of re-aiming every tick.
+        g.__b ||= { detour: 0, dir: 1, lastX: p.pos.x, lastZ: p.pos.z, stuck: 0 };
+        const b = g.__b;
+        const moved = Math.hypot(p.pos.x - b.lastX, p.pos.z - b.lastZ);
+        b.lastX = p.pos.x; b.lastZ = p.pos.z;
+        if (moved < 0.06) { b.stuck++; } else if (b.detour <= 0) { b.stuck = 0; }
+        if (b.stuck > 2 && b.detour <= 0) {
+          b.detour = 8;                      // ~4 seconds of committed detour
+          b.dir = Math.random() < 0.5 ? -1 : 1;
+          b.stuck = 0;
+        }
+
+        if (b.detour > 0) {
+          b.detour--;
+          p.yaw += b.dir * 0.55;
+        } else if (tgt) {
           const dx = tgt.x - p.pos.x, dz = tgt.z - p.pos.z;
           p.yaw = Math.atan2(-dx, -dz);
         }
@@ -93,23 +113,22 @@ const run = async () => {
       }
       // fire the interact key; the game consumes it only when something is hot
       if (g.hot || g.menuStack.length || g.ui.doc) inp.pressed.add('use');
-      // nudge sideways periodically so the bot unsticks from corners
-      if (g.__stuckN === undefined) { g.__stuckN = 0; g.__lastP = { x: 0, z: 0 }; }
-      const moved = Math.hypot(p.pos.x - g.__lastP.x, p.pos.z - g.__lastP.z);
-      g.__lastP = { x: p.pos.x, z: p.pos.z };
-      if (moved < 0.05 && g.mode === 'play' && !p.locked) {
-        g.__stuckN++;
-        if (g.__stuckN > 3) { p.yaw += 0.9; g.__stuckN = 0; }
-      } else g.__stuckN = 0;
+
       // steer roughly toward the current objective target if one exists
       window.__probe.states.push({
-        t: performance.now() / 1000,
+        t: +(performance.now() / 1000).toFixed(1),
         mode: g.mode, level: g.levelName,
         chapter: g.state.chapter,
         x: +g.player.pos.x.toFixed(1), z: +g.player.pos.z.toFixed(1),
         obj: g.director.objective,
         hot: g.hot ? g.hot.label : null,
         fade: +g.R.u.uFade.value.toFixed(2),
+        paused: g.paused, doc: !!g.ui.doc, menus: g.menuStack.length,
+        locked: p.locked, canMove: p.canMove, blocked: g.input._blocked,
+        held: [...g.input.held].join('+') || '-',
+        vel: +Math.hypot(p.vel.x, p.vel.z).toFixed(2),
+        waiters: g.director.waiters.length,
+        interacts: g.interacts.list.filter(i => !i.used).length,
       });
     });
     await new Promise(r => setTimeout(r, 500));
@@ -126,12 +145,24 @@ const run = async () => {
   }
 
   await page.screenshot({ path: path.join(OUT, `${String(shot++).padStart(2, '0')}-final.png`) });
-  const probe = await page.evaluate(() => window.__probe.states.slice(-3));
+  const probe = await page.evaluate(() => {
+    const st = window.__probe.states;
+    // one compact line every ~5 seconds, so a stall is obvious
+    const out = [];
+    for (let i = 0; i < st.length; i += 10) {
+      const s = st[i];
+      out.push(`${String(Math.round(s.t)).padStart(4)}s ch${s.chapter} ${(s.level || '-').padEnd(9)}` +
+        ` (${String(s.x).padStart(6)},${String(s.z).padStart(7)}) v${s.vel}` +
+        ` ${s.paused ? 'PAUSED ' : ''}${s.doc ? 'DOC ' : ''}${s.locked ? 'LOCK ' : ''}` +
+        `int:${s.interacts} w:${s.waiters} | ${s.obj || ''}`);
+    }
+    return out;
+  });
 
   console.log('--- level sequence ---');
   console.log(seen.join('\n') || '(never changed level)');
-  console.log('--- last state ---');
-  console.log(JSON.stringify(probe, null, 1));
+  console.log('--- trail ---');
+  console.log(probe.join('\n'));
   console.log(`--- errors (${errors.length}) ---`);
   console.log(errors.slice(0, 12).join('\n') || 'none');
 

@@ -68,6 +68,7 @@ export const MAT = {
   paperOfuda:  { tex: 'paperOfuda', doubleSided: true },
   crate:       { tex: 'crate' },
   pylon:       { tex: 'pylon', cutout: true, doubleSided: true, emissive: 1 },
+  treeline:    { tex: 'treeline', cutout: true, doubleSided: true },
 
   // interiors
   tatami:       { tex: 'tatami' },

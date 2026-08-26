@@ -4,7 +4,7 @@ import { Occluders, pointLight, dirLight, spotLight } from '../engine/light.js';
 import { GroupSet, farmhouse, deadTree, fenceRun, scatterTufts, utilityPole, powerLine, busStop, guardrail } from './props.js';
 import { busExterior } from './bus.js';
 import { assemble } from './assemble.js';
-import { makeSky, makeMist } from '../engine/sky.js';
+import { makeSky, makeMist, makeTreeline } from '../engine/sky.js';
 import { FIELD, FOG } from '../game/palette.js';
 import { texture } from '../game/textures.js';
 
@@ -254,6 +254,10 @@ export function buildField({
   // ---------------------------------------------------------- sky
   const skyGroup = makeSky(FIELD, { seed: 7 + variant * 13, stars: 200, clouds: 15, skirt: FIELD.fogFar });
   group.add(skyGroup);
+  // A wooded horizon, far enough out to be almost entirely fog.
+  group.add(makeTreeline(texture('treeline'), {
+    radius: 104, height: 13, y: -1.6, repeat: 16, color: 0x7c86a0,
+  }));
   group.add(makeMist(FIELD, {
     layers: 4, radius: 80, y: 0.35, spread: 1.4, seed: 5 + variant,
     opacity: 0.22 + variant * 0.035,

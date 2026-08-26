@@ -50,6 +50,7 @@ export class Player {
     this.staminaFx = 0;
     this.fovBase = 62;
     this.fov = 62;
+    this.bobScale = 1;
     this.tiltZ = 0;
     this.extraPitch = 0;
 
@@ -163,8 +164,9 @@ export class Player {
 
   /** Write the current state into a camera. */
   applyTo(camera) {
-    const bobY = Math.sin(this.bobPhase * 2) * 0.030 * this.bobAmount;
-    const bobX = Math.sin(this.bobPhase) * 0.022 * this.bobAmount;
+    const bs = this.bobScale;
+    const bobY = Math.sin(this.bobPhase * 2) * 0.030 * this.bobAmount * bs;
+    const bobX = Math.sin(this.bobPhase) * 0.022 * this.bobAmount * bs;
     const breath = Math.sin(this._breathT) * (0.006 + this.fear * 0.020);
     const jitter = this.fear > 0.5 ? (Math.random() - 0.5) * 0.0016 * this.fear : 0;
 
@@ -176,7 +178,7 @@ export class Player {
     );
     camera.rotation.y = this.yaw + jitter;
     camera.rotation.x = this.pitch + this.extraPitch + jitter;
-    camera.rotation.z = Math.sin(this.bobPhase) * 0.006 * this.bobAmount + this.tiltZ;
+    camera.rotation.z = Math.sin(this.bobPhase) * 0.006 * this.bobAmount * bs + this.tiltZ;
     if (Math.abs(camera.fov - this.fov) > 0.01) {
       camera.fov = this.fov;
       camera.updateProjectionMatrix();
@@ -188,6 +190,8 @@ export class Player {
   }
   eyePos(out = new THREE.Vector3()) { return out.set(this.pos.x, this.pos.y + this.eye, this.pos.z); }
 }
+
+function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
 function angleTo(a, b, maxStep) {
   let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
@@ -231,7 +235,15 @@ export class Interactables {
   }
   byId(id) { return this.list.find(i => i.id === id); }
 
-  /** Best candidate in front of the player, or null. */
+  /**
+   * Best candidate in front of the player, or null.
+   *
+   * The cone requirement relaxes as you get close. Without this, walking
+   * right up to a sign puts it mostly ABOVE the view direction, the dot
+   * product falls below the threshold, and the thing you are standing
+   * in front of becomes impossible to interact with - which is
+   * infuriating, and easy to miss until you watch someone play.
+   */
   find(player) {
     const ex = player.pos.x, ey = player.pos.y + player.eye, ez = player.pos.z;
     const f = player.forward();
@@ -242,8 +254,11 @@ export class Interactables {
       const dist = Math.hypot(dx, dy, dz);
       if (dist > it.radius) continue;
       const dot = (dx * f.x + dy * f.y + dz * f.z) / (dist || 1);
-      if (dot < it.cone) continue;
-      const score = it.priority * 10 + dot * 4 - dist * 0.35;
+      const need = it.cone * clamp01((dist - 0.7) / 1.5);
+      if (dot < need) continue;
+      // something not yet read wins over something already read
+      const fresh = it.used ? 0 : 3;
+      const score = it.priority * 10 + fresh + dot * 4 - dist * 0.35;
       if (score > bestScore) { bestScore = score; best = it; }
     }
     return best;

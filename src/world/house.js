@@ -31,7 +31,7 @@ export const HOUSE = {
   bath:    { cx: -3.8, cz: -3.5, w: 5.2,  d: 5,   h: 2.35 },
   back:    { cx: 0,    cz: -8.6, w: 7.2,  d: 4.2, h: 2.42 },
   cellar:  { cx: 0,    cz: -9.5, w: 11,   d: 9,   h: 2.62, y: -3.42 },
-  hatch:   { x: 2.3,   z: -9.6,  w: 1.5,  d: 2.6 },
+  hatch:   { x: 2.3,   z: -9.1,  w: 1.5,  d: 3.2 },   // meets back room's north wall
   entry:   { x: 0,     z: 10.2 },
 };
 
@@ -61,14 +61,27 @@ export function buildHouse({
     b.setColorHex(0xffffff);
   }
 
+  /*
+    Doorway alignment.
+    ------------------------------------------------------------------
+    An opening's local X maps to world Z on the e/w walls, and the sign
+    of that mapping differs between the two sides. Getting it wrong
+    leaves the corridor's doorway and the room's doorway offset from
+    each other by five metres, with the result that the rooms simply
+    cannot be entered - which is invisible until you try to walk in.
+
+    Corridor doorways sit at world z = +2.5 (front room / kitchen) and
+    z = -3.5 (altar room / bathroom), and every adjoining room opens at
+    local x = 0 to meet them.
+  */
   room(G, {
     ...H.hall, floor: 'woodFloor', wall: 'wallpaper', ceiling: 'ceilingBoard',
     uvFloor: 1.9, uvWall: 2.1, colliders,
     openings: {
       s: [{ x: 0, y: 1.05, w: 1.4, h: 2.1 }],
       n: [{ x: 0, y: 1.05, w: 1.3, h: 2.05 }],
-      e: [{ x: -2.5, y: 1.05, w: 1.7, h: 2.1 }, { x: 3.5, y: 1.05, w: 1.6, h: 2.1 }],
-      w: [{ x: 2.5, y: 1.05, w: 1.7, h: 2.1 }, { x: -3.5, y: 1.0, w: 1.0, h: 2.0 }],
+      e: [{ x: 2.5, y: 1.05, w: 1.7, h: 2.1 }, { x: -3.5, y: 1.05, w: 1.6, h: 2.1 }],
+      w: [{ x: -2.5, y: 1.05, w: 1.7, h: 2.1 }, { x: 3.5, y: 1.05, w: 1.1, h: 2.05 }],
     },
   });
 
@@ -76,7 +89,7 @@ export function buildHouse({
     ...H.front, floor: 'tatami', wall: 'plasterOld', ceiling: 'ceilingBoard',
     uvFloor: 1.82, uvWall: 2.3, colliders,
     openings: {
-      w: [{ x: -2.5, y: 1.05, w: 1.7, h: 2.1 }],
+      w: [{ x: 0, y: 1.05, w: 1.7, h: 2.1 }],
       s: [{ x: -3.3, y: 1.45, w: 1.9, h: 1.45 },
           { x: 0, y: 1.45, w: 1.9, h: 1.45 },
           { x: 3.3, y: 1.45, w: 1.9, h: 1.45 }],
@@ -95,19 +108,19 @@ export function buildHouse({
     ...H.kitchen, floor: 'earthFloor', wall: 'plasterOld', ceiling: 'ceilingBoard',
     uvFloor: 2.0, uvWall: 2.3, colliders,
     openings: {
-      e: [{ x: 2.5, y: 1.05, w: 1.7, h: 2.1 }],
+      e: [{ x: 0, y: 1.05, w: 1.7, h: 2.1 }],
       n: [{ x: -1.4, y: 1.4, w: 1.0, h: 1.0 }],
     },
   });
   room(G, {
     ...H.butsuma, floor: 'tatami', wall: 'plasterOld', ceiling: 'ceilingBoard',
     uvFloor: 1.82, uvWall: 2.3, colliders,
-    openings: { w: [{ x: -0.5, y: 1.05, w: 1.6, h: 2.1 }] },
+    openings: { w: [{ x: 0, y: 1.05, w: 1.6, h: 2.1 }] },
   });
   room(G, {
     ...H.bath, floor: 'kitchenTile', wall: 'kitchenTile', ceiling: 'ceilingBoard',
     uvFloor: 1.2, uvWall: 1.3, colliders,
-    openings: { e: [{ x: 0.5, y: 1.0, w: 1.0, h: 2.0 }] },
+    openings: { e: [{ x: 0, y: 1.05, w: 1.1, h: 2.05 }] },
   });
 
   // back room: floor is punched for the cellar stair
@@ -135,30 +148,74 @@ export function buildHouse({
     hole: H.hatch, uvScale: 2.0, down: true,
   });
 
+  /*
+    The stair is anchored at its BOTTOM, in the cellar, and climbs south
+    (+Z, hence rot = PI) to meet the floor opening. Two constraints fix
+    its geometry:
+
+      - the top must land exactly at the hatch's south edge, so stepping
+        into the hole starts you on the first tread rather than dropping
+        three metres;
+      - by the time the descent reaches the back room's north wall, the
+        player's HEAD must be below y=0, or that wall's collider stops
+        them halfway down. Nineteen treads at 0.18 puts them 1.98 m down
+        by then, with 0.28 m to spare.
+  */
+  const STEPS = 19, RUN = 0.28;
+  const hatchS = H.hatch.z + H.hatch.d / 2;        // south edge of the opening
   const cellarStair = {
-    x: H.hatch.x, z: H.hatch.z + 1.0, y: H.cellar.y, rot: 0,
-    steps: 18, rise: (0 - H.cellar.y) / 18, run: 0.28, width: 1.2,
+    x: H.hatch.x, z: hatchS - STEPS * RUN, y: H.cellar.y, rot: Math.PI,
+    steps: STEPS, rise: (0 - H.cellar.y) / STEPS, run: RUN, width: 1.2,
   };
   stairs(G, { ...cellarStair, group: 'woodPlank', tint: 0x6a5236, colliders: null });
-  // stair-well walls so you cannot fall past the opening
+  // Side rails, but ONLY along the part of the stair that runs under the
+  // back room floor. Extending them the full drop walls the stair in and
+  // makes the cellar unreachable.
   {
-    const t = 0.2;
+    const t = 0.18, hw = H.hatch.w / 2;
+    const z0 = H.hatch.z - H.hatch.d / 2, z1 = hatchS;
     colliders.push(
-      { x0: H.hatch.x - H.hatch.w / 2 - t, x1: H.hatch.x - H.hatch.w / 2, z0: H.hatch.z - H.hatch.d / 2, z1: H.hatch.z + H.hatch.d / 2, y0: H.cellar.y, y1: 0.1 },
-      { x0: H.hatch.x + H.hatch.w / 2, x1: H.hatch.x + H.hatch.w / 2 + t, z0: H.hatch.z - H.hatch.d / 2, z1: H.hatch.z + H.hatch.d / 2, y0: H.cellar.y, y1: 0.1 },
-      { x0: H.hatch.x - H.hatch.w / 2, x1: H.hatch.x + H.hatch.w / 2, z0: H.hatch.z - H.hatch.d / 2 - t, z1: H.hatch.z - H.hatch.d / 2, y0: H.cellar.y, y1: 0.1 },
+      { x0: H.hatch.x - hw - t, x1: H.hatch.x - hw, z0, z1, y0: -2.3, y1: 0.4 },
+      { x0: H.hatch.x + hw, x1: H.hatch.x + hw + t, z0, z1, y0: -2.3, y1: 0.4 },
     );
   }
 
-  // ---------------------------------------------------------- doors
+  /*
+    Doors.
+    ------------------------------------------------------------------
+    These have to actually open, or two thirds of the house is sealed
+    and the cellar - the whole point of the level - is unreachable.
+
+    Each leaf is built into its own GroupSet so it becomes its own mesh
+    and can be slid at runtime. They are sliding panels rather than
+    hinged ones, which suits the building and means the animation is a
+    translation along one axis instead of a hinge transform.
+  */
   const doors = [];
+  const doorSets = [];
   const addDoor = (x, z, rot, w, group, id, open = false) => {
     doorFrame(G, { x, z, rot, w: w + 0.1, h: 2.1, tint: 0x4a3c2a });
-    doorLeaf(G, { x, z, rot, w, h: 2.05, group, colliders: open ? null : colliders, open });
-    doors.push({ id, x, z });
+    const DG = new GroupSet();
+    doorLeaf(DG, { x, z, rot, w, h: 2.05, group, colliders: null, open });
+    const col = {
+      x0: 0, x1: 0, z0: 0, z1: 0, y0: 0, y1: 2.05, disabled: open,
+    };
+    const c = Math.cos(rot), sn = Math.sin(rot);
+    const hx = Math.abs(c * w / 2) + 0.06, hz = Math.abs(sn * w / 2) + 0.06;
+    col.x0 = x - hx; col.x1 = x + hx; col.z0 = z - hz; col.z1 = z + hz;
+    colliders.push(col);
+    const d = {
+      id, x, z, open, w, col,
+      // the panel slides along its own local X, in world terms:
+      axis: { x: Math.cos(rot), z: -Math.sin(rot) },
+      mesh: null, t: open ? 1 : 0,
+    };
+    doorSets.push({ set: DG, door: d });
+    doors.push(d);
+    return d;
   };
   addDoor(H.hall.cx + H.hall.w / 2, -3.5, Math.PI / 2, 1.55, 'fusuma', 'butsuma', variant >= 2);
-  addDoor(H.hall.cx - H.hall.w / 2, -3.5, Math.PI / 2, 0.95, 'doorWood', 'bath', false);
+  addDoor(H.hall.cx - H.hall.w / 2, -3.5, Math.PI / 2, 1.05, 'doorWood', 'bath', false);
   addDoor(H.hall.cx, H.hall.cz - H.hall.d / 2, 0, 1.25, 'doorWood', 'back', cellarOpen);
 
   // ---------------------------------------------------------- contents
@@ -285,25 +342,42 @@ export function buildHouse({
     9.0, 0.28, { wrap: 0.9, shadow: false }));
 
   occ.prepare();
-  const group = assemble(G, {
+  const bakeOpts = {
     sky: 0x4a4854, bounce: 0x1a1820, skyIntensity: 0.42,
     lights, occluders: occ,
-    ao: { occluders: occ, radius: 2.2, strength: 0.6 }, minLight: 0.035, onProgress,
-  });
+    ao: { occluders: occ, radius: 2.2, strength: 0.6 }, minLight: 0.035,
+  };
+  const group = assemble(G, { ...bakeOpts, onProgress });
+  for (const { set, door } of doorSets) {
+    const g = assemble(set, bakeOpts);
+    door.mesh = g;
+    if (door.open) {
+      g.position.x = door.axis.x * door.w * 0.94;
+      g.position.z = door.axis.z * door.w * 0.94;
+    }
+    group.add(g);
+  }
 
   // ---------------------------------------------------------- queries
+  /*
+    Floor height. Resolved in a strict order, because the cellar sits
+    directly beneath the ground floor and the two overlap in plan:
+
+      1. over the floor opening  -> the stair (or the cellar floor)
+      2. anywhere the ground floor has rooms -> y = 0
+      3. north of the back room  -> the stair, then the cellar floor
+  */
+  const backN = H.back.cz - H.back.d / 2;
   const groundAt = (x, z) => {
-    const sh = stairHeight(x, z, cellarStair);
-    if (sh !== null) return sh;
-    // inside the cellar footprint and past the stair opening -> cellar floor
-    const C = H.cellar;
-    const inCellar = x > C.cx - C.w / 2 && x < C.cx + C.w / 2 &&
-      z > C.cz - C.d / 2 && z < C.cz + C.d / 2;
     const overHatch = Math.abs(x - H.hatch.x) < H.hatch.w / 2 &&
       Math.abs(z - H.hatch.z) < H.hatch.d / 2;
-    const inBack = Math.abs(x - H.back.cx) < H.back.w / 2 &&
-      Math.abs(z - H.back.cz) < H.back.d / 2;
-    if (inCellar && !(inBack && !overHatch)) return C.y;
+    const sh = stairHeight(x, z, cellarStair);
+    if (overHatch) return sh !== null ? sh : H.cellar.y;
+    if (z > backN) return 0;                 // the whole ground floor
+    if (sh !== null) return sh;              // stair continuing into the cellar
+    const C = H.cellar;
+    if (x > C.cx - C.w / 2 && x < C.cx + C.w / 2 &&
+        z > C.cz - C.d / 2 && z < C.cz + C.d / 2) return C.y;
     return 0;
   };
 
@@ -317,9 +391,35 @@ export function buildHouse({
     return 'wood';
   };
 
+  // sliding animation state, ticked by the game loop
+  const animating = [];
+
   return {
     group, occluders: occ, lights, colliders, doors, cellarStair,
     groundAt, surfaceAt,
+
+    door(id) { return doors.find(d => d.id === id); },
+
+    /** Start sliding a door open. Returns false if it already is. */
+    openDoor(id) {
+      const d = this.door(id);
+      if (!d || d.open) return false;
+      d.open = true;
+      d.col.disabled = true;
+      animating.push(d);
+      return true;
+    },
+
+    update(dt) {
+      for (let i = animating.length - 1; i >= 0; i--) {
+        const d = animating[i];
+        d.t = Math.min(1, d.t + dt * 1.15);
+        const e = d.t * d.t * (3 - 2 * d.t);
+        d.mesh.position.x = d.axis.x * d.w * 0.94 * e;
+        d.mesh.position.z = d.axis.z * d.w * 0.94 * e;
+        if (d.t >= 1) animating.splice(i, 1);
+      }
+    },
     fog: { color: 0x0b0910, density: FOG.interior },
     bounds: { x0: -12, x1: 12, z0: -16, z1: 11.4 },
     spawn: { x: H.entry.x, z: H.entry.z - 1.0, yaw: Math.PI },

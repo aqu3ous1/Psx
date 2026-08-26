@@ -72,7 +72,11 @@ export class Game {
     this.applyOptions();
 
     this.input.onLockChange((locked) => {
-      if (!locked && this.mode === 'play' && !this.paused) this.openMenu('pause');
+      // Esc both exits pointer lock AND fires a keydown, so guard against
+      // stacking two pause menus from the one press.
+      if (!locked && this.mode === 'play' && !this.paused && !this.menuStack.length) {
+        this.openMenu('pause');
+      }
     });
     addEventListener('resize', () => this.onResize());
     this.onResize();
@@ -94,6 +98,8 @@ export class Game {
     this.input.sensitivity = 0.0022 * o.sensitivity;
     this.input.invertY = o.invertY;
     this.player.fovBase = o.fov;
+    this.player.bobScale = o.headBob;
+    this.ui.textSpeed = 1 / Math.max(0.25, o.textSpeed);
     this.audio.setVolume('master', o.volMaster);
     this.audio.setVolume('sfx', o.volSfx);
     this.audio.setVolume('amb', o.volAmb);
@@ -264,6 +270,10 @@ export class Game {
     u.uFade.value = 0;
     this.sub.intensity = 0;
     this.player.tiltZ = 0; this.player.extraPitch = 0; this.player.fear = 0;
+    this.player.eye = 1.66;
+    this.player.frozen = false;
+    this.player.canLook = true;
+    this.torch.has = false; this.torch.on = false;
     PSXGlobals.exposure.value = 1;
     PSXGlobals.grade.value.setHex(0xffffff);
     clearDynLights();
@@ -448,6 +458,7 @@ export class Game {
           this.updateInteraction(dt);
         }
         this.director.update(dt);
+        this.level?.update?.(dt);
         for (const f of this.dynObjects || []) f(dt, this);
         if (this.watcher) this.watcher.update(dt, this.player, this.world);
         this.sub.update(dt);
@@ -464,6 +475,14 @@ export class Game {
         for (const c of this.level.group.children) {
           if (c.userData?.follow) { c.position.x = this.camera.position.x; c.position.z = this.camera.position.z; }
         }
+      }
+
+      // Tell the player how to get mouse look back, rather than leaving
+      // them waggling a dead mouse.
+      if (this.mode === 'play' && !this.paused && !inMenu && !this.input.locked) {
+        this.ui.setHint('CLICK TO LOOK');
+      } else if (this.ui.hint === 'CLICK TO LOOK') {
+        this.ui.setHint(this.director.objective);
       }
 
       this.ui.update(dt);
