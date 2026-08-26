@@ -7,6 +7,7 @@ import { assemble } from './assemble.js';
 import { makeSky, makeMist, makeTreeline } from '../engine/sky.js';
 import { FIELD, FOG } from '../game/palette.js';
 import { texture } from '../game/textures.js';
+import { Moths } from './fx.js';
 
 /*
   THE FIELD
@@ -274,8 +275,13 @@ export function buildField({
   colliders.push(aabb(-13.5, -9, 0.35, 0.35, 0, 6));
   for (const p of poles) colliders.push(aabb(p.x, p.z, 0.25, 0.25, 0, 8));
 
+  const litWin = lit.map((on, i) => on ? { x: H.x + (i - 1) * 3.3, y: winY, z: H.z + H.d / 2 + 0.7, r: 1.1 } : null)
+    .filter(Boolean);
+  const moths = litWin.length ? new Moths(houseGroup, litWin, { perCluster: 6, size: 0.05, seed: 23 }) : null;
+
   return {
     group, houseGroup, busGroup, occluders: occ, lights, colliders,
+    update(dt, camera) { moths?.update(dt, camera); },
     groundAt: groundHeight,
     surfaceAt: (x, z) => {
       if (Math.abs(z - FIELD_LAYOUT.roadZ) < FIELD_LAYOUT.roadHalf) return 'road';

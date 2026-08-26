@@ -6,6 +6,7 @@ import { conbini, shophouse, machiya, apartmentBlock, vendingMachine, jizo, tran
 import { assemble } from './assemble.js';
 import { makeSky, makeMountains, makeMist } from '../engine/sky.js';
 import { TOWN, FOG } from '../game/palette.js';
+import { Moths } from './fx.js';
 
 /*
   FUKUGAWA
@@ -62,7 +63,8 @@ export function buildTown({ variant = 0, onProgress = null, storeOpen = true } =
         const n = Math.sin(x * 0.09) * Math.cos(z * 0.07) * 0.5 + 0.5;
         const n2 = Math.sin(x * 0.23 + 2.1) * Math.cos(z * 0.19) * 0.5 + 0.5;
         const v = 0.52 + n * 0.24 + n2 * 0.12;
-        return [v * 1.02, v, v * 0.92];
+        // warmer than the field: the reference town frame reads R > G
+        return [v * 1.12, v, v * 0.84];
       }, 3.0);
   }
 
@@ -213,8 +215,8 @@ export function buildTown({ variant = 0, onProgress = null, storeOpen = true } =
     }
     return false;
   };
-  scatterTufts(G, { group: 'tuftDry', count: 900, area: [B.x0, B.x1, 6, B.z1], seed: 5001, scale: [0.3, 0.72], groundAt: townGround, reject: rejectTown });
-  scatterTufts(G, { group: 'tuft', count: 700, area: [B.x0, B.x1, 6, B.z1], seed: 5002, scale: [0.28, 0.66], groundAt: townGround, reject: rejectTown });
+  scatterTufts(G, { group: 'tuftDry', count: 900, area: [B.x0, B.x1, 6, B.z1], seed: 5001, scale: [0.26, 0.6], groundAt: townGround, reject: rejectTown });
+  scatterTufts(G, { group: 'tuft', count: 620, area: [B.x0, B.x1, 6, B.z1], seed: 5002, scale: [0.24, 0.55], groundAt: townGround, reject: rejectTown });
   scatterTufts(G, { group: 'tuftDry', count: 420, area: [B.x0, B.x1, B.z0, -18], seed: 5003, scale: [0.3, 0.7], groundAt: townGround, reject: rejectTown });
   scatterTufts(G, { group: 'tuftTall', count: 150, area: [16, 40, 6, 22], seed: 5004, scale: [0.5, 1.0], groundAt: townGround, reject: rejectTown });
 
@@ -277,9 +279,19 @@ export function buildTown({ variant = 0, onProgress = null, storeOpen = true } =
     ],
   }));
 
+  // Moths, around every practical light. Cheap, and the difference
+  // between a lit street and a photograph of one.
+  const moths = storeOpen ? new Moths(group, [
+    { x: S.x - 1.5, y: 2.6, z: S.z + S.d / 2 + 1.1, r: 1.5 },
+    { x: S.x + 3.0, y: 2.4, z: S.z + S.d / 2 + 1.0, r: 1.2 },
+    { x: vm1.x, y: 1.7, z: vm1.z + 0.7, r: 0.7 },
+    { x: vm2.x, y: 1.7, z: vm2.z + 0.7, r: 0.7 },
+  ], { perCluster: 7, size: 0.055, seed: 19 }) : null;
+
   return {
     group, occluders: occ, lights, colliders,
     groundAt: townGround, surfaceAt: townSurface,
+    update(dt, camera) { moths?.update(dt, camera); },
     layout: L, store, bounds: B,
     fog: { color: TOWN.fog, density: FOG.town },
     spawn: { x: L.home.doorX, z: L.home.doorZ, yaw: 0 },

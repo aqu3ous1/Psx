@@ -118,6 +118,10 @@ function buildDebug(game) {
   add('house_cellar', 'house', {}, (l) => l(2.0, -3.42 + 1.6, -7.4, -3, -3.42 + 1.2, -12), true);
   add('house_butsuma', 'house', {}, (l) => l(1.8, 1.60, -3.5, 7.5, 1.4, -5.0), true);
   add('house_genkan', 'house', {}, (l) => l(0, 1.60, 9.6, 0, 1.4, 0), true);
+  // lit variants, for checking geometry rather than mood
+  add('lit_genkan', 'house', { lightsOn: true }, (l) => l(0, 1.60, 9.6, 0, 1.4, 0), true);
+  add('lit_hall', 'house', { lightsOn: true }, (l) => l(0, 1.60, 5.2, 0, 1.4, -6), true);
+  add('lit_kitchen', 'house', { lightsOn: true }, (l) => l(-2.0, 1.60, 2.5, -9.0, 1.4, 3.0), true);
 
   presets.title = async () => {
     await game.showTitleScene();

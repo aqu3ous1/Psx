@@ -458,7 +458,7 @@ export class Game {
           this.updateInteraction(dt);
         }
         this.director.update(dt);
-        this.level?.update?.(dt);
+        this.level?.update?.(dt, this.camera);
         for (const f of this.dynObjects || []) f(dt, this);
         if (this.watcher) this.watcher.update(dt, this.player, this.world);
         this.sub.update(dt);

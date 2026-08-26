@@ -16,7 +16,8 @@ import { Builder } from '../engine/geo.js';
 
 /**
  * Emit a wall of `W` x `H` in the XY plane (facing +Z), minus openings.
- * Openings are {x, y, w, h} with x measured from the wall's centre.
+ * Openings are {x, y, w, h} measured from the wall's CENTRE in both
+ * axes. Callers author them floor-relative; room() converts.
  */
 export function panelWall(b, W, H, openings = [], opts = {}) {
   const { sub = 1, uvScale = b.uvScale, uOff = 0 } = opts;
@@ -103,8 +104,12 @@ export function room(G, {
     const along = (side === 'n' || side === 's') ? w : d;
     const px = cx + S.sign[0] * (w / 2);
     const pz = cz + S.sign[1] * (d / 2);
+    // Openings are authored floor-relative (y=1.05 means "1.05 m up the
+    // wall"), but the panel builder works from the wall's centre. Without
+    // this shift every doorway is solid at the bottom and open at the top.
+    const ops = (openings[side] || []).map(o => ({ ...o, y: o.y - h / 2 }));
     W.push().translate(px, y0 + h / 2, pz).rotateY(S.rot + Math.PI);
-    panelWall(W, along, h, openings[side] || [], { sub: sub * 1.1, uvScale: uvWall });
+    panelWall(W, along, h, ops, { sub: sub * 1.1, uvScale: uvWall });
     W.pop();
 
     if (colliders) {
