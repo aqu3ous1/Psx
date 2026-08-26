@@ -169,7 +169,7 @@ export function makeMist(pal, {
       uvScroll: [speed * (0.6 + rng()), speed * (0.4 + rng()) * (i % 2 ? -1 : 1)],
     });
     mat.uniforms.uTint.value.w = opacity * (1 - t * 0.45);
-    const g = withAttrs(new THREE.PlaneGeometry(radius * 2, radius * 2, 6, 6).rotateX(-Math.PI / 2));
+    const g = withAttrs(new THREE.PlaneGeometry(radius * 2, radius * 2, 18, 18).rotateX(-Math.PI / 2));
     const m = new THREE.Mesh(g, mat);
     m.position.y = y + t * spread;
     m.renderOrder = 20 + i;

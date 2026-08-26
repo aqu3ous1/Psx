@@ -71,8 +71,8 @@ export function buildTown({ variant = 0, onProgress = null, storeOpen = true } =
   // roads - stone paving, as in the photograph, with a raised kerb
   {
     const p = G.g('paving'); p.setUvScale(2.2);
-    p.push().translate(0, 0.03, L.roadZ).ground(180, L.roadHalf * 2, { sub: 0.5, uvScale: 2.2 }).pop();
-    p.push().translate(L.sideX, 0.031, -22).ground(L.sideHalf * 2, 46, { sub: 0.5, uvScale: 2.2 }).pop();
+    p.push().translate(0, 0.06, L.roadZ).ground(180, L.roadHalf * 2, { sub: 0.75, uvScale: 2.2 }).pop();
+    p.push().translate(L.sideX, 0.062, -22).ground(L.sideHalf * 2, 46, { sub: 0.75, uvScale: 2.2 }).pop();
 
     const c = G.g('concrete'); c.setUvScale(2.0);
     for (const s of [-1, 1]) {
@@ -87,10 +87,10 @@ export function buildTown({ variant = 0, onProgress = null, storeOpen = true } =
     for (let i = -22; i <= 22; i++) {
       const lx = i * 4;
       if (Math.abs(lx - L.sideX) < L.sideHalf + 1) continue;
-      cl.push().translate(lx, 0.045, L.roadZ).ground(2.1, 0.16, { sub: 0.5, uvScale: 1 }).pop();
+      cl.push().translate(lx, 0.125, L.roadZ).ground(2.1, 0.16, { sub: 0.5, uvScale: 1 }).pop();
     }
     // stop bar on the side road
-    cl.push().translate(L.sideX, 0.045, -L.roadHalf - 0.9).ground(L.sideHalf * 1.8, 0.34, { sub: 0.5, uvScale: 1 }).pop();
+    cl.push().translate(L.sideX, 0.125, -L.roadHalf - 0.9).ground(L.sideHalf * 1.8, 0.34, { sub: 0.5, uvScale: 1 }).pop();
   }
 
   // ---------------------------------------------------------- north side
@@ -104,11 +104,13 @@ export function buildTown({ variant = 0, onProgress = null, storeOpen = true } =
     box(s.x, s.z, s.w / 2 + 0.2, s.d / 2 + 0.2, 0, 6);
   }
 
+  // The store is walk-in: its own walls and fittings supply the
+  // colliders, with the sliding door left open.
   const store = conbini(G, {
     x: L.store.x, y: townGround(L.store.x, L.store.z), z: L.store.z,
-    w: L.store.w, d: L.store.d, occluders: occ,
+    // always walk-in; storeOpen only decides whether the lights are on
+    w: L.store.w, d: L.store.d, occluders: occ, colliders, interior: true,
   });
-  box(L.store.x, L.store.z, L.store.w / 2 + 0.2, L.store.d / 2 + 0.2, 0, 6);
 
   const mach = machiya(G, { x: 41, z: -13, y: townGround(41, -13), w: 10, d: 9, occluders: occ, lit: variant >= 3 });
   box(41, -13, 5.4, 4.9, 0, 7);
@@ -155,7 +157,7 @@ export function buildTown({ variant = 0, onProgress = null, storeOpen = true } =
   // an empty lot opposite the store: gravel, weeds, a leaning fence
   {
     const g = G.g('gravel'); g.setUvScale(2.2); g.setColorHex(0x9a968c);
-    g.push().translate(33, 0.02, 12).ground(14, 12, { sub: 0.35, uvScale: 2.2 }).pop();
+    g.push().translate(33, 0.05, 12).ground(14, 12, { sub: 0.6, uvScale: 2.2 }).pop();
     g.setColorHex(0xffffff);
     fenceRun(G, { x0: 27, z0: 6.2, x1: 40, z1: 6.2, y: townGround(33, 6.2), posts: 7, h: 1.15, seed: 33 });
     fenceRun(G, { x0: 40, z0: 6.2, x1: 40, z1: 18, y: townGround(40, 12), posts: 6, h: 1.15, seed: 34 });
@@ -209,6 +211,8 @@ export function buildTown({ variant = 0, onProgress = null, storeOpen = true } =
   // ---------------------------------------------------------- foliage
   const rejectTown = (x, z) => {
     if (Math.abs(z - L.roadZ) < L.roadHalf + 3.0) return true;
+    if (Math.abs(x - L.store.x) < L.store.w / 2 + 2 &&
+        Math.abs(z - L.store.z) < L.store.d / 2 + 3) return true;
     if (Math.abs(x - L.sideX) < L.sideHalf + 3.0 && z < L.roadZ + 2) return true;
     for (const c of colliders) {
       if (x > c.x0 - 1.2 && x < c.x1 + 1.2 && z > c.z0 - 1.2 && z < c.z1 + 1.2) return true;
@@ -229,9 +233,18 @@ export function buildTown({ variant = 0, onProgress = null, storeOpen = true } =
     dirLight(-0.5, 0.5, -0.7, 0x525a72, 0.16, { dist: 70, shadow: false, wrap: 0.7 }),
   ];
   if (storeOpen) {
-    // The store's own glow. Several lights rather than one, so the pool on
-    // the road has shape and does not read as a spotlight.
+    // Inside: fluorescent, flat and total. Outside: several lights rather
+    // than one, so the pool on the road has shape.
     lights.push(
+      pointLight(S.x - 3.6, 2.85, S.z - 1.5, TOWN.fluoro, 12, 2.05, { wrap: 0.85, shadow: false }),
+      pointLight(S.x, 2.85, S.z - 1.5, TOWN.fluoro, 12, 2.05, { wrap: 0.85, shadow: false }),
+      pointLight(S.x + 3.6, 2.85, S.z - 1.5, TOWN.fluoro, 12, 2.05, { wrap: 0.85, shadow: false }),
+      pointLight(S.x - 3.6, 2.85, S.z + 2.4, TOWN.fluoro, 11, 1.55, { wrap: 0.85, shadow: false }),
+      pointLight(S.x + 3.6, 2.85, S.z + 2.4, TOWN.fluoro, 11, 1.55, { wrap: 0.85, shadow: false }),
+      // a wash up the fascia, so the shopfront itself reads as lit rather
+      // than as a grey box with bright windows in it
+      spotLight(S.x, 1.2, S.z + S.d / 2 + 1.6, 0, 0.75, -0.5, TOWN.fluoro, 9, 0.85,
+        { angle: 1.15, soft: 0.5, shadow: false }),
       pointLight(S.x - 2, 2.4, S.z + S.d / 2 + 1.2, TOWN.fluoro, 15, 0.92, { wrap: 0.5 }),
       pointLight(S.x + 3, 2.4, S.z + S.d / 2 + 1.2, TOWN.fluoro, 13, 0.78, { wrap: 0.5 }),
       pointLight(S.x - S.w / 2 - 1.2, 2.3, S.z + 1.0, TOWN.fluoro, 11, 0.62, { wrap: 0.5 }),

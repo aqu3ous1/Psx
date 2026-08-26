@@ -366,7 +366,9 @@ export function scatterTufts(G, {
     inClump--;
     if (x < area[0] || x > area[1] || z < area[2] || z > area[3]) continue;
     if (reject && reject(x, z)) continue;
-    const gy = groundAt ? groundAt(x, z) : y;
+    // lifted a touch: sitting exactly on the terrain plane makes the
+    // cut-out base flicker against it
+    const gy = (groundAt ? groundAt(x, z) : y) + 0.02;
     const sc = scale[0] + rnd() * (scale[1] - scale[0]);
     const tint = 0.72 + rnd() * 0.5;
     b.push().translate(x, gy, z).rotateY(rnd() * Math.PI);

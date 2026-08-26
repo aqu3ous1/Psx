@@ -39,6 +39,7 @@ export const MAT = {
   windowDark:    { tex: 'windowDark' },
   windowShoji:   { tex: 'windowShoji' },
   storeGlass:    { tex: 'storeGlass', emissive: 1 },
+  glassPane:     { tex: 'glassPane', emissive: 1, transparent: true, doubleSided: true },
 
   // signage
   signStore:    { tex: 'signStore', emissive: 0.7 },
@@ -70,6 +71,18 @@ export const MAT = {
   pylon:       { tex: 'pylon', cutout: true, doubleSided: true, emissive: 1 },
   treeline:    { tex: 'treeline', cutout: true, doubleSided: true },
 
+  // convenience store interior. Its surfaces sit under fluorescent
+  // light, so they carry a little emissive of their own.
+  storeFloor:   { tex: 'storeFloor' },
+  storeCeiling: { tex: 'storeCeiling', emissive: 0.1 },
+  shelfGoods:   { tex: 'shelfGoods' },
+  cooler:       { tex: 'cooler', emissive: 1 },
+  counterFront: { tex: 'counterFront' },
+  // bare emissive white: the fluorescent tubes, which are what actually
+  // read as 'the shop is on' from across the junction
+  fluoroTube:   { color: 0xf6f8f0, emissive: 1 },
+  magazines:    { tex: 'magazines' },
+
   // interiors
   tatami:       { tex: 'tatami' },
   woodFloor:    { tex: 'woodFloor' },
@@ -97,6 +110,8 @@ export const MAT = {
   busCeiling: { tex: 'busCeiling' },
   busWindow:  { tex: 'busWindow' },
   busSign:    { tex: 'busSign', emissive: 1 },
+  busAd:      { tex: 'busAd', doubleSided: true },
+  busRoute:   { tex: 'busRoute', emissive: 0.3, doubleSided: true },
 
   // pure black - doorways, holes, the inside of things
   void:      { color: 0x000000, emissive: 1 },
@@ -114,7 +129,8 @@ export function materialFor(name) {
     color: def.color ?? 0xffffff,
     emissive: def.emissive ?? 0,
     alphaTest: def.cutout ? 0.5 : 0,
-    transparent: false,
+    transparent: !!def.transparent,
+    depthWrite: def.transparent ? false : true,
     side: def.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
     wind: def.wind ?? 0,
   });
@@ -125,6 +141,7 @@ export function materialFor(name) {
 /** Render order nudges: cut-outs after opaque keeps the alpha test cheap. */
 export function renderOrderFor(name) {
   const def = MAT[name];
+  if (def?.transparent) return 12;   // after everything opaque
   if (def?.cutout) return 5;
   return 0;
 }

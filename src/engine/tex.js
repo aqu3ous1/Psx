@@ -237,6 +237,38 @@ export function stains(ctx, rng, { count = 6, color = 'rgba(40,32,22,0.30)', min
   ctx.restore();
 }
 
+/**
+ * Vertical run-off streaks. The single most useful operation for
+ * concrete and render: weathered Japanese exteriors are defined by the
+ * dark tails that run down from every sill, joint and parapet, and a
+ * flat noise fill without them reads as untextured plastic.
+ */
+export function streaks(ctx, rng, {
+  count = 14, color = 'rgba(40,38,32,0.30)', minW = 1, maxW = 4,
+  from = 0, len = 1, fade = true,
+} = {}) {
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  for (let i = 0; i < count; i++) {
+    const x = (rng() * w) | 0;
+    const sw = minW + ((rng() * (maxW - minW)) | 0);
+    const y0 = from * h + rng() * h * 0.25;
+    const y1 = Math.min(h, y0 + h * len * (0.35 + rng() * 0.75));
+    if (fade) {
+      const g = ctx.createLinearGradient(0, y0, 0, y1);
+      g.addColorStop(0, color);
+      g.addColorStop(0.65, color.replace(/[\d.]+\)$/, '0.10)'));
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+    } else ctx.fillStyle = color;
+    ctx.fillRect(x, y0, sw, y1 - y0);
+    // a lighter edge on one side sells it as a channel rather than a line
+    if (rng() > 0.55) {
+      ctx.fillStyle = 'rgba(190,186,176,0.07)';
+      ctx.fillRect(x + sw, y0, 1, y1 - y0);
+    }
+  }
+}
+
 /** Random speckles / chips / dirt flecks. */
 export function speckle(ctx, rng, { count = 120, colors = ['rgba(0,0,0,0.25)'], size = 1 } = {}) {
   const w = ctx.canvas.width, h = ctx.canvas.height;

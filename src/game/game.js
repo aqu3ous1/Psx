@@ -43,7 +43,9 @@ export class Game {
 
     this.R = new PSXRenderer(canvas, { internalHeight: o.internalHeight });
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(o.fov, 16 / 9, 0.08, 320);
+    // near plane kept as far out as first-person allows: depth precision
+    // is dominated by it, and the ground layers are what suffer.
+    this.camera = new THREE.PerspectiveCamera(o.fov, 16 / 9, 0.16, 320);
     this.camera.rotation.order = 'YXZ';
 
     this.ui = new UI();
@@ -271,8 +273,16 @@ export class Game {
     this.sub.intensity = 0;
     this.player.tiltZ = 0; this.player.extraPitch = 0; this.player.fear = 0;
     this.player.eye = 1.66;
+    // Chapters hand over while the player is locked for a fade. Without
+    // clearing it here the next chapter starts frozen, which silently
+    // makes the finale unplayable.
     this.player.frozen = false;
     this.player.canLook = true;
+    this.player.locked = false;
+    this.player.canMove = true;
+    this.player.walkTarget = null;
+    this.player.lookTarget = null;
+    this.player.vel.set(0, 0, 0);
     this.torch.has = false; this.torch.on = false;
     PSXGlobals.exposure.value = 1;
     PSXGlobals.grade.value.setHex(0xffffff);

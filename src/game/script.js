@@ -452,18 +452,27 @@ async function ch4(d) {
   await d.setFear(0.7, 5);
   d.audio.loop('drone', { gain: 0.09, fade: 6 });
 
-  // the door
+  // The door. Registered up front rather than behind a proximity
+  // trigger: a trigger the player can walk past is a trigger that
+  // strands them, and this one gates the last two chapters.
   const dx = FIELD_LAYOUT.house.x + 10.2 / 2 + 0.6;
   const dz = HOUSE_Z - 0.6;
-  await d.waitNear(FIELD_LAYOUT.house.x, HOUSE_Z + 6, 7);
-  w.hide();
-  await d.line('The door is around the side.', { style: 'thought' });
-  d.setObjective('Find the way in');
-
   d.interact({
-    x: dx, y: 1.3, z: dz, radius: 2.8, label: 'Open the door', id: 'house-door', priority: 3,
+    x: dx, y: 1.3, z: dz, radius: 3.2, label: 'Open the door', id: 'house-door', priority: 3,
   });
+
+  // The arrival line runs alongside, and never blocks reaching the door.
+  (async () => {
+    try {
+      await d.waitNear(FIELD_LAYOUT.house.x, HOUSE_Z + 2, 13);
+      w.hide();
+      await d.line('The door is around the side.', { style: 'thought' });
+      d.setObjective('Find the way in');
+    } catch (e) { /* chapter ended first */ }
+  })();
+
   await d.waitUse('house-door');
+  w.hide();
 
   d.lock();
   d.audio.doorCreak({ dur: 2.2, pitch: 0.7 });
@@ -676,12 +685,34 @@ function townAmbience(d, { insects = 0.1, wind = 0.12 } = {}) {
 
 function setupTown(d, { night }) {
   const L = TOWN_LAYOUT;
+  const S = d.level.store;
+  // outside the door
   d.interact({
-    x: L.store.x, y: 1.5, z: L.store.z + L.store.d / 2 + 0.6, radius: 4.0, label: 'The shop',
+    x: S.doorX, y: 1.5, z: S.doorZ + 1.2, radius: 3.2, label: 'The shop',
     onUse: () => d.say(
-      night >= 3 ? 'The door is open. The lights are off. Everything is still on the shelves.'
-        : 'Shelves full. Lights on. No one behind the counter. There has not been, for a while.',
+      night >= 3 ? 'The door is still open. The lights are off. Everything is still on the shelves.'
+        : 'The door stands open. It always does. No one behind the counter, and no one has been for a while.',
       { style: 'thought', dur: 5.5 }),
+  });
+  // inside
+  d.interact({
+    x: S.x - 4.2, y: 1.2, z: S.z + 3.1, radius: 2.6, label: 'The counter',
+    onUse: () => d.say(
+      night >= 3 ? 'The till drawer is open. There is money in it.'
+        : 'A tray for the change. A card reader with its screen still lit. No one.',
+      { style: 'thought', dur: 5 }),
+  });
+  d.interact({
+    x: S.x, y: 1.3, z: S.z - 4.2, radius: 3.0, label: 'The coolers',
+    onUse: () => d.say(
+      'Cold. Everything in date. Everything in date for nineteen years.',
+      { style: 'thought', dur: 5.5 }),
+  });
+  d.interact({
+    x: S.x - 0.2, y: 1.0, z: S.z + 4.3, radius: 2.4, label: 'The magazines',
+    onUse: () => d.say(
+      'The date on the covers is the same date as the ticket in my coat.',
+      { style: 'thought', dur: 5 }),
   });
   d.interact({
     x: 0.8, y: 1.6, z: -5.6, radius: 3.4, label: 'A handwritten sign', id: 'shopnote',

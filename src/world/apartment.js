@@ -34,13 +34,13 @@ export function buildApartment({ variant = 0, onProgress = null, lightOn = true 
     cx: M.cx, cz: M.cz, w: M.w, d: M.d, h: M.h,
     floor: 'tatami', wall: 'wallpaper', ceiling: 'ceilingBoard',
     uvFloor: 1.82, uvWall: 2.0, colliders,
-    openings: { s: [{ x: 0.6, y: 1.0, w: 1.1, h: 2.0 }], n: [{ x: 0, y: 1.35, w: 1.7, h: 1.15 }] },
+    openings: { s: [{ x: -0.6, y: 1.0, w: 1.1, h: 2.0 }], n: [{ x: 0, y: 1.35, w: 1.7, h: 1.15 }] },
   });
   room(G, {
     cx: K.cx, cz: K.cz, w: K.w, d: K.d, h: K.h,
     floor: 'woodFloor', wall: 'kitchenTile', ceiling: 'ceilingBoard',
     uvFloor: 1.6, uvWall: 1.4, colliders,
-    openings: { n: [{ x: -0.6, y: 1.0, w: 1.1, h: 2.0 }], s: [{ x: -1.3, y: 1.0, w: 0.95, h: 2.0 }] },
+    openings: { n: [{ x: -0.6, y: 1.0, w: 1.1, h: 2.0 }], s: [{ x: -1.3, y: 1.0, w: 1.05, h: 2.05 }] },
   });
 
   // window onto the street - the town's light comes in through this

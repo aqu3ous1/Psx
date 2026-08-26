@@ -103,11 +103,15 @@ function buildDebug(game) {
   add('field_ref', 'field', { withBus: true }, (l) => l(1.0, 1.62, 5.0, 0, 2.2, -58));
   add('field_approach', 'field', {}, (l) => l(2.5, 1.62, -22, 0, 2.0, -58));
   add('field_close', 'field', {}, (l) => l(0.5, 1.62, -46, 0, 2.2, -58));
-  add('field_stop', 'field', { withBus: true }, (l) => l(6.5, 1.62, 6.5, 1.5, 1.9, 3.2));
+  add('field_stop', 'field', { withBus: true }, (l) => l(14.5, 1.62, 7.5, 3.5, 1.7, 0.6));
+  add('field_bus_side', 'field', { withBus: true }, (l) => l(2.0, 1.62, 8.5, 2.2, 1.6, 0.6));
   add('town_ref', 'town', {}, (l) => l(-3, 1.60, 21, 26, 3.4, -9));
   add('town_store', 'town', {}, (l) => l(20, 1.62, 6, 26, 2.4, -8));
   add('town_west', 'town', {}, (l) => l(14, 1.62, 8, -22, 3.0, -8));
   add('town_home', 'town', {}, (l) => l(-20, 1.62, 4, -28, 3.0, 12));
+  add('store_door', 'town', {}, (l) => l(22.4, 1.62, -2.0, 22.4, 1.5, -12));
+  add('store_in', 'town', {}, (l) => l(22.4, 1.62, -8.0, 24.5, 1.4, -16));
+  add('store_in2', 'town', {}, (l) => l(20.2, 1.62, -14.8, 29, 1.5, -9.5));
   add('bus_seat', 'bus', {}, (l) => l(0, 1.18, -3.6, 0, 1.2, 4.5));
   add('bus_aisle', 'bus', {}, (l) => l(0, 1.66, -1.0, -1.0, 1.1, 2.6));
   add('apt_room', 'apartment', { lightOn: true }, (l) => l(0.2, 1.60, 1.7, 0.4, 1.2, -2.0));

@@ -29,14 +29,25 @@ function seat(G, { x, z, rot = 0, y = 0 }) {
   g.translate(0, 0.46, 0).box(SEAT_W, 0.10, 0.80, { sub: 1 });          // cushion
   g.push().translate(0, 0.28, -0.36).box(SEAT_W, 0.60, 0.11, { sub: 1.2 }).pop();  // back
   g.pop();
+  // a shallow squab lip and a divider, so a double seat reads as two
+  g.push().translate(0, 0.06, 0.38).box(SEAT_W, 0.06, 0.06, { sub: 0.6 }).pop();
+  g.push().translate(0, 0.20, -0.30).box(0.04, 0.44, 0.10, { sub: 0.5 }).pop();
+  g.pop();
+
   g = M; g.push().translate(x, y, z).rotateY(rot);
   g.setUvScale(0.6); g.setColorHex(0x8a8880);
   for (const sx of [-SEAT_W * 0.4, SEAT_W * 0.4]) {
     g.push().translate(sx, 0.21, 0.16).box(0.06, 0.42, 0.06, { sub: 0.5 }).pop();
     g.push().translate(sx, 0.21, -0.28).box(0.06, 0.42, 0.06, { sub: 0.5 }).pop();
   }
-  // grab bar on the seat back
+  // grab bar on the seat back, and its two uprights
   g.push().translate(0, 0.64, -0.36).box(SEAT_W - 0.06, 0.05, 0.05, { sub: 0.4 }).pop();
+  for (const sx of [-SEAT_W * 0.42, SEAT_W * 0.42]) {
+    g.push().translate(sx, 0.50, -0.36).box(0.04, 0.28, 0.04, { sub: 0.4 }).pop();
+  }
+  // a coat hook on the aisle-side upright
+  g.setColorHex(0x6e6a62);
+  g.push().translate(SEAT_W * 0.42, 0.60, -0.30).box(0.03, 0.03, 0.08, { sub: 0.3 }).pop();
   g.setColorHex(0xffffff); g.pop();
 }
 
@@ -130,9 +141,20 @@ export function buildBusInterior({ variant = 0, onProgress = null } = {}) {
     V.push().translate(0, 1.5, LEN / 2 - 0.02).wall(WID - 0.2, 1.3, { sub: 1 }).pop();
     box(0, LEN / 2 + 0.1, WID / 2, 0.2, 0, HGT);
 
-    // destination sign above the windscreen
+    // destination sign, route board and the driver's mirror
     const SG = G.g('busSign');
     SG.push().translate(0, HGT - 0.22, LEN / 2 - 0.06).wall(1.5, 0.30, { uvRect: [0, 0, 1, 1], sub: 1 }).pop();
+    const RT = G.g('busRoute');
+    RT.push().translate(0.45, HGT - 0.55, LEN / 2 - 0.08)
+      .wall(1.25, 0.34, { uvRect: [0, 0, 1, 1], sub: 1 }).pop();
+    M.setUvScale(0.6); M.setColorHex(0x9a968e);
+    M.push().translate(0.62, HGT - 0.30, LEN / 2 - 0.35).rotateY(0.5).rotateX(0.35)
+      .box(0.34, 0.14, 0.03, { sub: 0.5 }).pop();
+    // handrail and coin box detail
+    M.push().translate(0.30, 1.05, LEN / 2 - 1.55).box(0.04, 1.1, 0.04, { sub: 0.5 }).pop();
+    M.setColorHex(0x3a3833);
+    M.push().translate(0.55, 1.02, LEN / 2 - 1.9).box(0.34, 0.10, 0.22, { sub: 0.5 }).pop();
+    M.setColorHex(0xffffff);
 
     // the door, on the left at the front - where you have to go
     const DR = G.g('busWindow');
@@ -166,12 +188,79 @@ export function buildBusInterior({ variant = 0, onProgress = null } = {}) {
     M.setColorHex(0xffffff);
   }
 
-  // ceiling light housings
+  // ceiling light housings, vents and speaker grilles
   {
     const C = G.g('busCeiling'); C.setUvScale(1);
     for (const z of [-3.0, -0.4, 2.2]) {
       C.push().translate(0, HGT - 0.06, z).box(0.44, 0.10, 1.5, { sub: 0.6 }).pop();
     }
+    C.setColorHex(0xb0ada2);
+    for (const z of [-1.8, 1.0]) {
+      C.push().translate(0, HGT - 0.05, z).box(0.30, 0.06, 0.30, { sub: 0.4 }).pop();
+    }
+    C.setColorHex(0xffffff);
+    const M2 = G.g('rustMetal'); M2.setUvScale(0.6); M2.setColorHex(0x76736c);
+    for (const sx of [-1, 1]) {
+      for (const z of [-2.4, 1.6]) {
+        M2.push().translate(sx * (WID / 2 - 0.18), HGT - 0.10, z)
+          .box(0.12, 0.05, 0.22, { sub: 0.3 }).pop();
+      }
+    }
+    M2.setColorHex(0xffffff);
+  }
+
+  // hanging advertisement cards strung above the windows
+  {
+    const A = G.g('busAd');
+    A.setColorHex(0xb4ae9c);        // knocked back: white cards stole the frame
+    for (const sx of [-1, 1]) {
+      for (let i = -2; i <= 2; i++) {
+        A.push().translate(sx * (WID / 2 - 0.13), HGT - 0.30, i * 1.5)
+          .rotateY(sx > 0 ? -Math.PI / 2 : Math.PI / 2)
+          .wall(0.50, 0.28, { uvRect: [0, 0, 1, 1], sub: 1 }).pop();
+      }
+    }
+    A.setColorHex(0xffffff); A.pop();
+  }
+
+  // stop-request buttons on every pillar - the most recognisable thing
+  // in a Japanese bus, and they read even in the dark
+  {
+    const B = G.g('signRamen');            // deep red, already in the atlas
+    const P2 = G.g('busWall'); P2.setUvScale(0.5); P2.setColorHex(0xd8d4c6);
+    for (const sx of [-1, 1]) {
+      for (let i = -3; i <= 2; i++) {
+        const z = i * 1.35 + 0.2;
+        P2.push().translate(sx * (WID / 2 - 0.06), 1.16, z)
+          .box(0.03, 0.20, 0.15, { sub: 0.4 }).pop();
+        B.push().translate(sx * (WID / 2 - 0.085), 1.16, z)
+          .rotateY(sx > 0 ? -Math.PI / 2 : Math.PI / 2)
+          .wall(0.09, 0.09, { uvRect: [0, 0, 1, 1], sub: 1 }).pop();
+      }
+    }
+    P2.setColorHex(0xffffff); P2.pop(); B.pop();
+  }
+
+  // yellow non-slip nosing at the door well, and a step
+  {
+    const Y = G.g('signTabako'); Y.setUvScale(1);
+    Y.push().translate(-WID / 2 + 0.45, 0.03, LEN / 2 - 2.4)
+      .ground(0.85, 1.5, { sub: 0.5, uvScale: 1 }).pop();
+    const F2 = G.g('busFloor'); F2.setUvScale(0.8); F2.setColorHex(0x8a8780);
+    F2.push().translate(-WID / 2 + 0.30, -0.10, LEN / 2 - 2.4)
+      .box(0.55, 0.20, 1.4, { sub: 0.6 }).pop();
+    F2.setColorHex(0xffffff);
+  }
+
+  // fire extinguisher and a bin by the bulkhead
+  {
+    const R = G.g('signRamen');
+    R.push().translate(WID / 2 - 0.22, 0.32, LEN / 2 - 2.9)
+      .cylinder(0.075, 0.34, 6, { cap: true, uvRect: [0, 0, 1, 1] }).pop();
+    const M3 = G.g('rustMetal'); M3.setUvScale(0.6); M3.setColorHex(0x5e5b54);
+    M3.push().translate(WID / 2 - 0.24, 0.18, LEN / 2 - 3.5)
+      .cylinder(0.13, 0.36, 6, { cap: false }).pop();
+    M3.setColorHex(0xffffff);
   }
 
   // ---------------------------------------------------------- lighting
@@ -213,50 +302,139 @@ export function buildBusInterior({ variant = 0, onProgress = null } = {}) {
    away from the stop, which is the beat that strands the player.        */
 export function busExterior(G, { x = 0, y = 0, z = 0, rot = 0, occluders = null } = {}) {
   const B = G.g('plasterWhite'), W = G.g('busWindow'), M = G.g('rustMetal');
-  const S = G.g('busSign'), T = G.g('void');
+  const S = G.g('busSign'), T = G.g('void'), R = G.g('signRamen');
   const L = 10.2, Wd = 2.5, H = 3.0;
+  const FLOOR = 0.42;
   const place = (b) => b.push().translate(x, y, z).rotateY(rot);
 
+  // ---------------------------------------------------------- body
   let b = place(B); b.setUvScale(2.4); b.setColorHex(0xd8d4c4);
-  b.translate(0, H / 2 + 0.42, 0).box(Wd, H, L, { sub: 0.6, faces: { bottom: false } });
+  b.translate(0, H / 2 + FLOOR, 0).box(Wd, H, L, { sub: 0.6, faces: { bottom: false } });
   b.setColorHex(0xffffff).pop();
 
-  // livery stripe
+  // skirt below the window line, slightly inset, and the wheel arches
+  b = place(B); b.setUvScale(2.0); b.setColorHex(0xc0bcae);
+  b.translate(0, FLOOR + 0.42, 0).box(Wd + 0.04, 0.84, L - 0.1, { sub: 0.5 });
+  b.setColorHex(0xffffff).pop();
+  b = place(T);
+  for (const sz of [3.1, -2.9]) {
+    for (const sx of [-1, 1]) {
+      b.push().translate(sx * (Wd / 2 - 0.02), FLOOR + 0.30, sz)
+        .rotateY(sx > 0 ? Math.PI / 2 : -Math.PI / 2)
+        .box(1.5, 0.62, 0.10, { sub: 0.6 }).pop();
+    }
+  }
+  b.pop();
+
+  // livery stripes: one heavy, one hairline above it
   b = place(M); b.setUvScale(1.6); b.setColorHex(0x4a7a6a);
-  b.translate(0, 1.15, 0).box(Wd + 0.04, 0.26, L + 0.02, { sub: 0.4 });
+  b.translate(0, FLOOR + 0.95, 0).box(Wd + 0.06, 0.26, L + 0.02, { sub: 0.4 });
+  b.setColorHex(0xc8a24a);
+  b.push().translate(0, 0.22, 0).box(Wd + 0.06, 0.05, L + 0.02, { sub: 0.3 }).pop();
   b.setColorHex(0xffffff).pop();
 
-  // glass band
+  // ---------------------------------------------------------- glazing
   b = place(W); b.setUvScale(1.6);
   for (const sx of [-1, 1]) {
-    b.push().translate(sx * (Wd / 2 + 0.02), 2.35, -0.6).rotateY(sx > 0 ? Math.PI / 2 : -Math.PI / 2)
+    b.push().translate(sx * (Wd / 2 + 0.02), FLOOR + 1.95, -0.6)
+      .rotateY(sx > 0 ? Math.PI / 2 : -Math.PI / 2)
       .wall(L - 1.6, 1.05, { sub: 1.2, uvRect: [0, 0, 8, 1] }).pop();
   }
-  b.push().translate(0, 2.35, L / 2 + 0.03).wall(Wd - 0.3, 1.15, { sub: 1, uvRect: [0, 0, 2, 1] }).pop();
-  b.push().translate(0, 2.35, -L / 2 - 0.03).rotateY(Math.PI)
+  b.push().translate(0, FLOOR + 1.95, L / 2 + 0.03).wall(Wd - 0.3, 1.25, { sub: 1, uvRect: [0, 0, 2, 1] }).pop();
+  b.push().translate(0, FLOOR + 1.9, -L / 2 - 0.03).rotateY(Math.PI)
     .wall(Wd - 0.3, 0.95, { sub: 1, uvRect: [0, 0, 2, 1] }).pop();
   b.pop();
 
-  // destination board
-  b = place(S);
-  b.translate(0, 3.05, L / 2 + 0.05).wall(1.5, 0.32, { uvRect: [0, 0, 1, 1], sub: 1 }).pop();
+  // window pillars, so the glass band is not one long slot
+  b = place(M); b.setUvScale(1.0); b.setColorHex(0xcac6b8);
+  for (const sx of [-1, 1]) {
+    for (let i = -3; i <= 3; i++) {
+      b.push().translate(sx * (Wd / 2 + 0.03), FLOOR + 1.95, i * 1.25 - 0.6)
+        .box(0.06, 1.1, 0.10, { sub: 0.5 }).pop();
+    }
+  }
+  // and the frames top and bottom
+  for (const sx of [-1, 1]) {
+    b.push().translate(sx * (Wd / 2 + 0.03), FLOOR + 2.50, -0.6).box(0.06, 0.09, L - 1.5, { sub: 0.4 }).pop();
+    b.push().translate(sx * (Wd / 2 + 0.03), FLOOR + 1.40, -0.6).box(0.06, 0.09, L - 1.5, { sub: 0.4 }).pop();
+  }
+  b.setColorHex(0xffffff).pop();
 
-  // wheels
+  // ---------------------------------------------------------- front
+  b = place(S);
+  b.translate(0, FLOOR + 2.72, L / 2 + 0.05).wall(1.5, 0.32, { uvRect: [0, 0, 1, 1], sub: 1 }).pop();
+  // route number plate beside it
+  b = place(G.g('busRoute'));
+  b.translate(-0.85, FLOOR + 2.72, L / 2 + 0.05).wall(0.5, 0.3, { uvRect: [0.6, 0, 1, 1], sub: 1 }).pop();
+
+  b = place(M); b.setUvScale(0.8);
+  // bumpers
+  b.setColorHex(0x8e8a82);
+  b.push().translate(0, FLOOR - 0.06, L / 2 + 0.06).box(Wd + 0.06, 0.24, 0.16, { sub: 0.4 }).pop();
+  b.push().translate(0, FLOOR - 0.06, -L / 2 - 0.06).box(Wd + 0.06, 0.24, 0.16, { sub: 0.4 }).pop();
+  // headlights
+  b.setColorHex(0xf0e8c8);
+  for (const sx of [-1, 1]) {
+    b.push().translate(sx * (Wd / 2 - 0.34), FLOOR + 0.42, L / 2 + 0.06)
+      .box(0.42, 0.24, 0.10, { sub: 0.4 }).pop();
+  }
+  // indicators
+  b.setColorHex(0xd8912e);
+  for (const sx of [-1, 1]) {
+    b.push().translate(sx * (Wd / 2 - 0.06), FLOOR + 0.42, L / 2 + 0.04)
+      .box(0.16, 0.18, 0.08, { sub: 0.3 }).pop();
+  }
+  // wing mirrors on stalks
+  b.setColorHex(0x6e6a62);
+  for (const sx of [-1, 1]) {
+    b.push().translate(sx * (Wd / 2 + 0.16), FLOOR + 2.40, L / 2 - 0.25)
+      .box(0.30, 0.05, 0.05, { sub: 0.3 }).pop();
+    b.push().translate(sx * (Wd / 2 + 0.30), FLOOR + 2.24, L / 2 - 0.25)
+      .box(0.06, 0.34, 0.16, { sub: 0.4 }).pop();
+  }
+  // roof vents and exhaust
+  b.setColorHex(0xa8a49a);
+  for (const sz of [2.2, -1.6]) {
+    b.push().translate(0, FLOOR + H + 0.06, sz).box(0.7, 0.14, 0.7, { sub: 0.4 }).pop();
+  }
+  b.setColorHex(0x3e3c38);
+  b.push().translate(Wd / 2 - 0.4, FLOOR - 0.12, -L / 2 - 0.10).cylinder(0.05, 0.16, 6, { cap: true }).pop();
+  b.setColorHex(0xffffff).pop();
+
+  // folding entrance door on the left, glazed
+  b = place(W); b.setUvScale(1.2);
+  b.translate(-Wd / 2 - 0.02, FLOOR + 1.05, L / 2 - 2.4).rotateY(-Math.PI / 2)
+    .wall(1.5, 1.9, { sub: 1.2, uvRect: [0, 0, 1.5, 1.6] }).pop();
+  b = place(M); b.setUvScale(0.8); b.setColorHex(0xcac6b8);
+  b.translate(-Wd / 2 - 0.04, FLOOR + 1.05, L / 2 - 2.4);
+  b.push().box(0.05, 2.0, 0.06, { sub: 0.5 }).pop();
+  for (const dz of [-0.75, 0.75]) {
+    b.push().translate(0, 0, dz).box(0.05, 2.0, 0.06, { sub: 0.5 }).pop();
+  }
+  b.setColorHex(0xffffff).pop();
+
+  // ---------------------------------------------------------- wheels
   b = place(T);
   for (const [sx, sz] of [[-1, 3.1], [1, 3.1], [-1, -2.9], [1, -2.9]]) {
     b.push().translate(sx * (Wd / 2 - 0.06), 0.44, sz).rotateZ(Math.PI / 2)
       .cylinder(0.44, 0.26, 8, { cap: true }).pop();
   }
   b.pop();
+  b = place(M); b.setUvScale(0.5); b.setColorHex(0x8a8880);
+  for (const [sx, sz] of [[-1, 3.1], [1, 3.1], [-1, -2.9], [1, -2.9]]) {
+    b.push().translate(sx * (Wd / 2 + 0.02), 0.44, sz).rotateZ(Math.PI / 2)
+      .cylinder(0.17, 0.06, 8, { cap: true }).pop();
+  }
+  b.setColorHex(0xffffff).pop();
 
   // tail lights
-  b = place(G.g('signRamen'));
+  b = place(R);
   for (const sx of [-1, 1]) {
-    b.push().translate(sx * (Wd / 2 - 0.35), 1.5, -L / 2 - 0.04).rotateY(Math.PI)
-      .wall(0.34, 0.18, { uvRect: [0, 0, 1, 1], sub: 1 }).pop();
+    b.push().translate(sx * (Wd / 2 - 0.35), FLOOR + 1.05, -L / 2 - 0.04).rotateY(Math.PI)
+      .wall(0.34, 0.20, { uvRect: [0, 0, 1, 1], sub: 1 }).pop();
   }
   b.pop();
 
-  if (occluders) occluders.addBox(x, y + H / 2 + 0.4, z, Wd, H, L);
+  if (occluders) occluders.addBox(x, y + H / 2 + FLOOR, z, Wd, H, L);
   return { x, y, z, L, Wd, H };
 }

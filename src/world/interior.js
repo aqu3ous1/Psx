@@ -73,11 +73,24 @@ const SIDES = {
   w: { rot: -Math.PI / 2, sign: [-1, 0] },  // -X wall, faces +X
 };
 
-/**
- * Build a rectangular room.
- *   openings: { n:[{x,y,w,h}], s:[...], e:[...], w:[...] }
- * `e`/`w` openings measure x along the room's Z axis.
- */
+/*
+  Build a rectangular room.
+
+  openings: { n:[{x,y,w,h}], s:[...], e:[...], w:[...] }
+
+  An opening's `x` is its offset from the ROOM CENTRE measured in world
+  space: along world X for the north/south walls, along world Z for the
+  east/west walls. `y` is measured up from the floor.
+
+  This matters more than it looks. Each wall is built by rotating a
+  quad into place, and two of those rotations mirror the wall's local X
+  against the world axis. Authoring in local space meant a doorway could
+  be drawn on one side of a wall while its gap in the collision data sat
+  on the other - you would see a door, walk into it, and find the way
+  through a metre to the left. Fixing the convention once here removes a
+  whole class of that bug.
+*/
+const WALL_SIGN = { n: 1, s: -1, e: 1, w: -1 };
 export function room(G, {
   cx = 0, cz = 0, y0 = 0, w = 6, d = 6, h = 2.5,
   floor = 'woodFloor', wall = 'plasterOld', ceiling = 'ceilingBoard',
@@ -104,31 +117,26 @@ export function room(G, {
     const along = (side === 'n' || side === 's') ? w : d;
     const px = cx + S.sign[0] * (w / 2);
     const pz = cz + S.sign[1] * (d / 2);
-    // Openings are authored floor-relative (y=1.05 means "1.05 m up the
-    // wall"), but the panel builder works from the wall's centre. Without
-    // this shift every doorway is solid at the bottom and open at the top.
-    const ops = (openings[side] || []).map(o => ({ ...o, y: o.y - h / 2 }));
+    // Convert from the world-space authoring convention into the wall's
+    // own local frame: floor-relative Y becomes centre-relative, and the
+    // along-wall axis is flipped on the walls whose rotation mirrors it.
+    const sgn = WALL_SIGN[side];
+    const src = openings[side] || [];
+    const ops = src.map(o => ({ ...o, x: o.x * sgn, y: o.y - h / 2 }));
     W.push().translate(px, y0 + h / 2, pz).rotateY(S.rot + Math.PI);
     panelWall(W, along, h, ops, { sub: sub * 1.1, uvScale: uvWall });
     W.pop();
 
     if (colliders) {
-      const ops = openings[side] || [];
       const t = wallThickness;
-      // one collider per solid run, so doorways are genuinely walkable
-      const runs = solidRuns(along, ops);
+      // Solid runs computed in the SAME world-space frame the openings
+      // were authored in, so the gap is always where the hole is.
+      const runs = solidRuns(along, src);
       for (const [a, bnd] of runs) {
         if (side === 'n' || side === 's') {
-          // local x maps to world x, flipped for the north wall
-          const flip = side === 'n' ? -1 : 1;
-          const wx0 = cx + Math.min(a * flip, bnd * flip);
-          const wx1 = cx + Math.max(a * flip, bnd * flip);
-          colliders.push({ x0: wx0, x1: wx1, z0: pz - t, z1: pz + t, y0, y1: y0 + h });
+          colliders.push({ x0: cx + a, x1: cx + bnd, z0: pz - t, z1: pz + t, y0, y1: y0 + h });
         } else {
-          const flip = side === 'e' ? 1 : -1;
-          const wz0 = cz + Math.min(a * flip, bnd * flip);
-          const wz1 = cz + Math.max(a * flip, bnd * flip);
-          colliders.push({ x0: px - t, x1: px + t, z0: wz0, z1: wz1, y0, y1: y0 + h });
+          colliders.push({ x0: px - t, x1: px + t, z0: cz + a, z1: cz + bnd, y0, y1: y0 + h });
         }
       }
     }

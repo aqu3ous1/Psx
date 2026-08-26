@@ -91,21 +91,21 @@ export function buildField({
     const b = G.g('asphalt');
     b.setUvScale(4.0);
     const R = FIELD_LAYOUT.roadHalf;
-    b.push().translate(0, 0.02, FIELD_LAYOUT.roadZ);
-    b.ground(150, R * 2, { sub: 0.25, uvScale: 4.0 });
+    b.push().translate(0, 0.05, FIELD_LAYOUT.roadZ);
+    b.ground(150, R * 2, { sub: 0.55, uvScale: 4.0 });
     b.pop();
     // shoulder gravel
     const g2 = G.g('gravel'); g2.setUvScale(2.0);
     for (const s of [-1, 1]) {
-      g2.push().translate(0, 0.015, FIELD_LAYOUT.roadZ + s * (R + 0.85));
-      g2.ground(150, 1.8, { sub: 0.3, uvScale: 2.0 });
+      g2.push().translate(0, 0.028, FIELD_LAYOUT.roadZ + s * (R + 0.85));
+      g2.ground(150, 1.8, { sub: 0.5, uvScale: 2.0 });
       g2.pop();
     }
     // centre line, dashed and faded
     const cl = G.g('concrete'); cl.setUvScale(1);
     cl.setColorHex(0xd8d2b8);
     for (let i = -18; i <= 18; i++) {
-      cl.push().translate(i * 4, 0.032, FIELD_LAYOUT.roadZ)
+      cl.push().translate(i * 4, 0.105, FIELD_LAYOUT.roadZ)
         .ground(2.0, 0.14, { sub: 0.5, uvScale: 1 }).pop();
     }
     cl.setColorHex(0xffffff);
@@ -122,7 +122,7 @@ export function buildField({
       const x0 = FIELD_LAYOUT.stop.x + (H.x - FIELD_LAYOUT.stop.x) * t0 + Math.sin(t0 * Math.PI) * 5.5;
       const x1 = FIELD_LAYOUT.stop.x + (H.x - FIELD_LAYOUT.stop.x) * t1 + Math.sin(t1 * Math.PI) * 5.5;
       const w = 0.62 + Math.sin(t0 * Math.PI) * 0.22 + Math.sin(t0 * 21.0) * 0.10;
-      quadStrip(b, x0, z0, x1, z1, w, (x, z) => groundHeight(x, z) + 0.025);
+      quadStrip(b, x0, z0, x1, z1, w, (x, z) => groundHeight(x, z) + 0.06);
     }
   }
 
@@ -158,16 +158,20 @@ export function buildField({
   deadTree(G, { x: -13.5, y: groundHeight(-13.5, -9), z: -9, h: 6.4, seed: 909, occluders: occ });
 
   // ---------------------------------------------------------- fences
+  // These start north of the verge. Running them down to z=+8 put a line
+  // of posts straight across the road, which the departing bus drove
+  // through.
   fenceRun(G, {
-    x0: 24, z0: 8, x1: 30, z1: -46, posts: 22, h: 1.3, seed: 55,
+    x0: 24.8, z0: -7.5, x1: 30, z1: -46, posts: 18, h: 1.3, seed: 55,
     groundAt: (x, z) => groundHeight(x, z),
   });
   fenceRun(G, {
-    x0: -26, z0: 6, x1: -31, z1: -40, posts: 18, h: 1.25, seed: 77,
+    x0: -26.6, z0: -7.5, x1: -31, z1: -40, posts: 15, h: 1.25, seed: 77,
     groundAt: (x, z) => groundHeight(x, z),
   });
+  // a short run along the far verge, parallel to the road, never across it
   fenceRun(G, {
-    x0: 8, z0: 6.5, x1: 22, z1: 8.5, posts: 6, h: 1.2, seed: 91,
+    x0: 10, z0: 8.6, x1: 24, z1: 9.4, posts: 6, h: 1.2, seed: 91,
     groundAt: (x, z) => groundHeight(x, z),
   });
 
@@ -197,7 +201,8 @@ export function buildField({
     return false;
   };
   if (withBus) {
-    busExterior(GB, { x: 2.2, y: groundHeight(2.2, 0.6), z: 0.6, rot: -Math.PI / 2, occluders: null });
+    // rot +PI/2 puts the front of the bus at +X, which is the way it drives
+    busExterior(GB, { x: 2.2, y: groundHeight(2.2, 0.6), z: 0.6, rot: Math.PI / 2, occluders: null });
   }
 
   scatterTufts(G, {

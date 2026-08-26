@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { tex, canvas, fill, rect, fbm, paintNoise, grain, makeRng, posterize, texFromCtx, label, maskPaint } from '../engine/tex.js';
+import { tex, canvas, fill, rect, fbm, paintNoise, grain, makeRng, posterize, texFromCtx, label, maskPaint, speckle } from '../engine/tex.js';
 import { psxMaterial, spriteMaterial } from '../engine/material.js';
 
 /*
@@ -19,111 +19,190 @@ import { psxMaterial, spriteMaterial } from '../engine/material.js';
 */
 
 // ------------------------------------------------------------ flash art
+/*
+  These are shown for one to three frames, so they are built the way a
+  frame of damaged tape looks rather than the way an illustration looks:
+  no clean outlines, no centred subject on a flat plate. Everything is
+  cropped, off-centre, eaten into by noise and pushed through a heavy
+  vignette, so that what registers is a shape rather than a picture.
+*/
 const FLASH = {};
 
+/** Irregular blob path - the opposite of an ellipse, which reads as a logo. */
+function blob(c, cx, cy, rx, ry, rng, rough = 0.22, steps = 22) {
+  c.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    const k = 1 + (Math.sin(a * 3.1 + rng() * 0.2) * 0.5 + (rng() - 0.5)) * rough;
+    const x = cx + Math.cos(a) * rx * k;
+    const y = cy + Math.sin(a) * ry * k;
+    if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+  }
+  c.closePath();
+  c.fill();
+}
+
+/** Darken the frame edges hard, so nothing reads as a centred sticker. */
+function vignetteHard(c, strength = 0.9, inner = 0.34) {
+  const s = c.canvas.width, h = c.canvas.height;
+  const g = c.createRadialGradient(s * 0.5, h * 0.46, s * inner, s * 0.5, h * 0.5, s * 0.72);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(0.65, `rgba(0,0,0,${strength * 0.55})`);
+  g.addColorStop(1, `rgba(0,0,0,${strength})`);
+  c.fillStyle = g;
+  c.fillRect(0, 0, s, h);
+}
+
 FLASH.face = () => tex('fl_face', 128, (c, rng) => {
-  c.clearRect(0, 0, 128, 128);
-  // pale, slightly asymmetric head
-  c.fillStyle = '#9c9488';
-  c.beginPath(); c.ellipse(64, 66, 33, 44, 0, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#7d766c';
-  c.beginPath(); c.ellipse(64, 100, 25, 20, 0, 0, Math.PI * 2); c.fill();
-  // sockets - deep, empty, uneven
-  c.fillStyle = '#0a0908';
-  c.beginPath(); c.ellipse(51, 58, 9, 12, 0.1, 0, Math.PI * 2); c.fill();
-  c.beginPath(); c.ellipse(78, 60, 10, 13, -0.15, 0, Math.PI * 2); c.fill();
-  // a single wet highlight in one socket only
-  c.fillStyle = '#cfc8bc';
-  c.fillRect(79, 57, 3, 3);
-  // mouth, open too wide
-  c.fillStyle = '#100e0c';
-  c.beginPath(); c.ellipse(65, 92, 11, 16, 0, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#3a342c';
-  c.fillRect(56, 86, 19, 2);
-  grain(c, 60, rng);
-}, { posterize: true, levels: 10 });
+  // ground: not flat black, but a dim room with something in it
+  const f = fbm(128, rng, { octaves: 4, base: 4 });
+  paintNoise(c, f, 0x07070a, 0x1a1820, { contrast: 1.4 });
+
+  // head, off-centre and cropped by the bottom edge
+  const cx = 58, cy = 62;
+  c.fillStyle = '#8e887c';
+  blob(c, cx, cy, 30, 40, rng, 0.16);
+  // the plane of the face is lit from one side only
+  c.fillStyle = 'rgba(20,18,18,0.55)';
+  c.beginPath(); c.moveTo(cx + 6, 14); c.lineTo(112, 14); c.lineTo(112, 116); c.lineTo(cx + 14, 116);
+  c.closePath(); c.fill();
+
+  // sockets: not eyes, holes. Different sizes, neither quite level.
+  c.fillStyle = '#050506';
+  blob(c, cx - 12, cy - 11, 9, 11, rng, 0.35);
+  blob(c, cx + 14, cy - 8, 11, 13, rng, 0.35);
+  // one wet highlight, in one socket only
+  c.fillStyle = '#b8b0a2'; c.fillRect(cx + 16, cy - 11, 3, 2);
+
+  // mouth: open far too wide, and too low on the face
+  c.fillStyle = '#040405';
+  blob(c, cx + 2, cy + 27, 10, 15, rng, 0.4);
+
+  // eat the silhouette with the background so the edge is never clean
+  const f2 = fbm(128, rng, { octaves: 3, base: 9 });
+  maskPaint(c, f2, 0x0a0a0c, { threshold: 0.60, softness: 0.08, alpha: 0.85 });
+
+  vignetteHard(c, 0.95, 0.24);
+  grain(c, 78, rng);
+}, { posterize: true, levels: 7 });
 
 FLASH.figure = () => tex('fl_figure', 128, (c, rng) => {
-  fill(c, '#08070a');
-  c.fillStyle = '#141218';
-  const f = fbm(128, rng, { octaves: 3, base: 4 });
-  paintNoise(c, f, 0x0a090c, 0x1c1a22, { contrast: 1 });
-  // a standing figure, back to you
-  c.fillStyle = '#020203';
-  c.beginPath(); c.ellipse(64, 40, 13, 16, 0, 0, Math.PI * 2); c.fill();
-  c.fillRect(46, 54, 36, 62);
-  c.beginPath(); c.moveTo(46, 56); c.lineTo(36, 116); c.lineTo(46, 116); c.fill();
-  c.beginPath(); c.moveTo(82, 56); c.lineTo(92, 116); c.lineTo(82, 116); c.fill();
-  grain(c, 34, rng);
-}, { posterize: true, levels: 8 });
+  // a doorway of dim light with someone standing in it, back turned
+  const f = fbm(128, rng, { octaves: 4, base: 5 });
+  paintNoise(c, f, 0x050508, 0x14131a, { contrast: 1.3 });
+  const g = c.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0, '#2e2a30'); g.addColorStop(1, '#191720');
+  c.fillStyle = g;
+  c.fillRect(38, 6, 54, 122);
+  c.fillStyle = 'rgba(0,0,0,0.5)';
+  c.fillRect(38, 6, 4, 122); c.fillRect(88, 6, 4, 122);
+
+  c.fillStyle = '#030304';
+  blob(c, 63, 34, 12, 14, rng, 0.14);                 // head
+  c.beginPath();
+  c.moveTo(48, 47); c.lineTo(78, 47); c.lineTo(82, 128); c.lineTo(44, 128);
+  c.closePath(); c.fill();                             // body, widening to frame edge
+  c.fillRect(43, 50, 6, 44); c.fillRect(77, 50, 6, 44); // arms held flat at the sides
+
+  const f2 = fbm(128, rng, { octaves: 3, base: 11 });
+  maskPaint(c, f2, 0x090910, { threshold: 0.66, softness: 0.08, alpha: 0.6 });
+  vignetteHard(c, 0.85, 0.3);
+  grain(c, 52, rng);
+}, { posterize: true, levels: 7 });
 
 FLASH.eye = () => tex('fl_eye', 128, (c, rng) => {
-  fill(c, '#0b0a0c');
-  c.fillStyle = '#b8b0a2';
+  // cropped hard: the eye runs off both edges of the frame
+  const f = fbm(128, rng, { octaves: 4, base: 6 });
+  paintNoise(c, f, 0x08070a, 0x1c1a1e, { contrast: 1.2 });
+
+  c.fillStyle = '#a9a294';
   c.beginPath();
-  c.moveTo(10, 64); c.quadraticCurveTo(64, 16, 118, 64);
-  c.quadraticCurveTo(64, 112, 10, 64); c.fill();
-  c.fillStyle = '#4a4438';
-  c.beginPath(); c.arc(64, 64, 24, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#060505';
-  c.beginPath(); c.arc(64, 64, 12, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#d8d2c4'; c.fillRect(56, 54, 5, 5);
-  // veins
-  c.strokeStyle = 'rgba(120,60,50,0.5)'; c.lineWidth = 1;
-  for (let i = 0; i < 7; i++) {
+  c.moveTo(-10, 68); c.quadraticCurveTo(64, 6, 138, 62);
+  c.quadraticCurveTo(64, 120, -10, 68); c.fill();
+  // lid shadow across the top
+  c.fillStyle = 'rgba(18,16,16,0.55)';
+  c.beginPath();
+  c.moveTo(-10, 68); c.quadraticCurveTo(64, 6, 138, 62);
+  c.lineTo(138, 30); c.lineTo(-10, 36); c.fill();
+
+  c.fillStyle = '#3f3a30';
+  blob(c, 66, 66, 26, 26, rng, 0.10);
+  c.fillStyle = '#040404';
+  blob(c, 66, 66, 13, 13, rng, 0.12);
+  c.fillStyle = '#cdc6b8'; c.fillRect(56, 55, 5, 4);
+
+  c.strokeStyle = 'rgba(126,58,48,0.55)'; c.lineWidth = 1;
+  for (let i = 0; i < 9; i++) {
     c.beginPath();
-    let x = 64 + Math.cos(i) * 26, y = 64 + Math.sin(i) * 16;
+    let x = 66 + Math.cos(i * 1.7) * 30, y = 66 + Math.sin(i * 1.7) * 17;
     c.moveTo(x, y);
-    for (let k = 0; k < 4; k++) { x += (rng() - 0.5) * 14; y += (rng() - 0.5) * 8; c.lineTo(x, y); }
+    for (let k = 0; k < 4; k++) { x += (rng() - 0.5) * 16; y += (rng() - 0.5) * 8; c.lineTo(x, y); }
     c.stroke();
   }
-  grain(c, 40, rng);
-}, { posterize: true, levels: 12 });
+  vignetteHard(c, 0.9, 0.3);
+  grain(c, 64, rng);
+}, { posterize: true, levels: 8 });
 
 FLASH.static = () => tex('fl_static', 128, (c, rng) => {
   const img = c.getImageData(0, 0, 128, 128);
   const d = img.data;
-  for (let i = 0; i < 128 * 128; i++) {
-    const v = rng() > 0.5 ? 210 + rng() * 45 : rng() * 60;
-    d[i * 4] = v; d[i * 4 + 1] = v; d[i * 4 + 2] = v; d[i * 4 + 3] = 255;
+  for (let y = 0; y < 128; y++) {
+    // horizontal coherence, so it reads as tape rather than salt and pepper
+    let run = 0, val = 0;
+    for (let x = 0; x < 128; x++) {
+      if (run <= 0) { run = 1 + ((rng() * 5) | 0); val = rng() > 0.5 ? 190 + rng() * 65 : rng() * 70; }
+      run--;
+      const o = (y * 128 + x) * 4;
+      d[o] = val * 0.92; d[o + 1] = val * 0.96; d[o + 2] = val; d[o + 3] = 255;
+    }
   }
   c.putImageData(img, 0, 0);
+  for (let y = 0; y < 128; y += 2) { c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(0, y, 128, 1); }
 }, { posterize: false });
 
 FLASH.words = () => tex('fl_words', 128, (c, rng) => {
-  fill(c, '#0a0a0c');
-  label(c, 'みてる', 64, 50, { size: 34, color: '#c8c0b0', weight: 'bold' });
-  label(c, 'ずっと', 64, 90, { size: 26, color: '#7a746a', weight: 'bold' });
-  grain(c, 30, rng);
-}, { posterize: true, levels: 8 });
+  const f = fbm(128, rng, { octaves: 3, base: 5 });
+  paintNoise(c, f, 0x060608, 0x141218, { contrast: 1.2 });
+  label(c, 'みてる', 60, 52, { size: 38, color: '#b8b0a0', weight: 'bold' });
+  label(c, 'ずっと', 70, 92, { size: 27, color: '#6e685e', weight: 'bold' });
+  const f2 = fbm(128, rng, { octaves: 3, base: 10 });
+  maskPaint(c, f2, 0x08080a, { threshold: 0.62, softness: 0.1, alpha: 0.7 });
+  vignetteHard(c, 0.85, 0.3);
+  grain(c, 56, rng);
+}, { posterize: true, levels: 6 });
 
 FLASH.hall = () => tex('fl_hall', 128, (c, rng) => {
-  fill(c, '#0d0b0a');
-  // a corridor receding, with something at the far end
-  for (let i = 6; i >= 0; i--) {
-    const s = 12 + i * 8;
-    const v = 10 + i * 5;
-    c.fillStyle = `rgb(${v + 8},${v + 5},${v})`;
-    c.fillRect(64 - s, 64 - s * 0.8, s * 2, s * 1.6);
+  // a corridor receding, with a shape at the far end
+  const f = fbm(128, rng, { octaves: 4, base: 5 });
+  paintNoise(c, f, 0x060507, 0x161318, { contrast: 1.2 });
+  for (let i = 7; i >= 0; i--) {
+    const s = 10 + i * 8.5;
+    const v = 9 + i * 4.5;
+    c.fillStyle = `rgb(${(v + 9) | 0},${(v + 6) | 0},${v | 0})`;
+    c.fillRect(62 - s, 60 - s * 0.85, s * 2, s * 1.7);
+    c.fillStyle = 'rgba(0,0,0,0.25)';
+    c.fillRect(62 - s, 60 - s * 0.85, s * 2, 2);
   }
-  c.fillStyle = '#000';
-  c.fillRect(56, 52, 16, 30);
-  c.fillStyle = '#2a2620';
-  c.fillRect(60, 56, 3, 3); c.fillRect(66, 56, 3, 3);
-  grain(c, 44, rng);
-}, { posterize: true, levels: 10 });
+  c.fillStyle = '#020202';
+  blob(c, 62, 56, 8, 10, rng, 0.2);
+  c.fillRect(54, 64, 16, 34);
+  vignetteHard(c, 0.92, 0.26);
+  grain(c, 60, rng);
+}, { posterize: true, levels: 7 });
 
 FLASH.roomEmpty = () => tex('fl_room', 128, (c, rng) => {
-  fill(c, '#141118');
-  c.fillStyle = '#1e1a22'; c.fillRect(0, 78, 128, 50);
-  c.fillStyle = '#2a2430'; c.fillRect(14, 34, 40, 44);
-  c.fillStyle = '#0a0810'; c.fillRect(20, 40, 28, 32);
-  // a figure standing in the corner, barely separable from the wall
-  c.fillStyle = '#0e0c12';
-  c.fillRect(96, 40, 14, 46);
-  c.beginPath(); c.arc(103, 36, 7, 0, Math.PI * 2); c.fill();
-  grain(c, 40, rng);
-}, { posterize: true, levels: 10 });
+  const f = fbm(128, rng, { octaves: 4, base: 4 });
+  paintNoise(c, f, 0x0b0a10, 0x1e1a24, { contrast: 1.2 });
+  c.fillStyle = '#16131c'; c.fillRect(0, 82, 128, 46);
+  c.fillStyle = '#241f2c'; c.fillRect(10, 30, 44, 52);
+  c.fillStyle = '#050409'; c.fillRect(16, 36, 32, 40);
+  // the corner one, only just separable from the wall
+  c.fillStyle = '#100d15';
+  blob(c, 104, 38, 8, 10, rng, 0.18);
+  c.fillRect(96, 48, 16, 44);
+  vignetteHard(c, 0.9, 0.3);
+  grain(c, 58, rng);
+}, { posterize: true, levels: 7 });
 
 let _flashCache = null;
 export function flashTexture(name) {
@@ -200,24 +279,59 @@ export class Subliminal {
 }
 
 // ------------------------------------------------------------ the watcher
+/*
+  The watcher's silhouette.
+
+  Drawn tall and slightly wrong rather than as a neat symmetrical
+  pictogram: the shoulders slope, the head sits a touch forward, the
+  arms hang past where they should stop, and the outline is eaten by
+  noise so it never reads as a cut-out sticker at distance.
+*/
 const HUMANOID = () => tex('sil_person', 64, (c, rng) => {
   c.clearRect(0, 0, 64, 128);
-  c.fillStyle = '#0a0a0e';
-  // head
-  c.beginPath(); c.ellipse(32, 16, 7.5, 9, 0, 0, Math.PI * 2); c.fill();
-  // shoulders / torso, slightly narrow - reads as an adult, badly fed
-  c.beginPath();
-  c.moveTo(21, 27); c.lineTo(43, 27); c.lineTo(41, 74); c.lineTo(23, 74); c.fill();
-  c.fillRect(19, 29, 5, 40);
-  c.fillRect(40, 29, 5, 40);
-  // legs
-  c.fillRect(24, 74, 7, 50);
-  c.fillRect(33, 74, 7, 50);
-  // a faint rim so the silhouette separates from a dark field
-  c.strokeStyle = 'rgba(60,60,72,0.55)'; c.lineWidth = 1;
-  c.beginPath(); c.ellipse(32, 16, 7.5, 9, 0, 0, Math.PI * 2); c.stroke();
-  c.beginPath(); c.moveTo(21, 27); c.lineTo(43, 27); c.lineTo(41, 74); c.lineTo(23, 74);
-  c.closePath(); c.stroke();
+
+  const paint = (col) => {
+    c.fillStyle = col;
+    // head, pushed forward and off the centre line
+    c.beginPath(); c.ellipse(31, 15, 7, 9.5, 0.06, 0, Math.PI * 2); c.fill();
+    // neck
+    c.fillRect(28, 22, 6, 6);
+    // torso: shoulders sloped, waist narrow, hips slightly turned
+    c.beginPath();
+    c.moveTo(20, 30); c.lineTo(43, 28);
+    c.lineTo(41, 58); c.lineTo(39, 78);
+    c.lineTo(24, 78); c.lineTo(22, 58);
+    c.closePath(); c.fill();
+    // arms, hanging long
+    c.beginPath();
+    c.moveTo(19, 31); c.lineTo(24, 31); c.lineTo(26, 82); c.lineTo(20, 84);
+    c.closePath(); c.fill();
+    c.beginPath();
+    c.moveTo(40, 30); c.lineTo(45, 30); c.lineTo(45, 84); c.lineTo(39, 82);
+    c.closePath(); c.fill();
+    // legs, together
+    c.beginPath();
+    c.moveTo(24, 76); c.lineTo(31, 76); c.lineTo(31, 126); c.lineTo(25, 126);
+    c.closePath(); c.fill();
+    c.beginPath();
+    c.moveTo(32, 76); c.lineTo(39, 76); c.lineTo(39, 126); c.lineTo(33, 126);
+    c.closePath(); c.fill();
+  };
+
+  // a faint cool rim first, then the body over it, leaving an edge
+  c.save();
+  c.translate(0.6, -0.6); paint('rgba(64,68,86,0.55)'); c.restore();
+  paint('#0a0a0f');
+
+  // chew the outline so it is never a clean vector shape
+  const img = c.getImageData(0, 0, 64, 128);
+  const d = img.data;
+  for (let i = 0; i < 64 * 128; i++) {
+    const a = d[i * 4 + 3];
+    if (a > 0 && a < 255) d[i * 4 + 3] = a > 120 ? 255 : 0;
+    if (a > 0 && rng() > 0.985) d[i * 4 + 3] = 0;
+  }
+  c.putImageData(img, 0, 0);
 }, { posterize: false, height: 128 });
 
 export class Watcher {

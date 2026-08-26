@@ -11,7 +11,21 @@ import * as THREE from 'three';
   that would only read under good light is not built.
 */
 
-const col = (c, x, z, hx, hz, y0, h) => c && c.push({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz, y0, y1: y0 + h });
+/**
+ * Append a collider for a rotated box.
+ *
+ * The collision world is axis-aligned, so a piece placed at 90 degrees
+ * needs its extents swapped. Ignoring the rotation is how a shelf
+ * standing against a side wall ends up with an invisible box lying
+ * across the doorway next to it.
+ */
+const col = (c, x, z, hx, hz, y0, h, rot = 0) => {
+  if (!c) return;
+  const ca = Math.abs(Math.cos(rot)), sa = Math.abs(Math.sin(rot));
+  const ex = ca * hx + sa * hz;
+  const ez = sa * hx + ca * hz;
+  c.push({ x0: x - ex, x1: x + ex, z0: z - ez, z1: z + ez, y0, y1: y0 + h });
+};
 
 export function lowTable(G, { x, z, y = 0, rot = 0, w = 1.2, d = 0.8, h = 0.34, colliders = null, group = 'woodPlank' }) {
   const b = G.g(group);
@@ -22,7 +36,7 @@ export function lowTable(G, { x, z, y = 0, rot = 0, w = 1.2, d = 0.8, h = 0.34, 
       .box(0.07, h, 0.07, { sub: 0.5 }).pop();
   }
   b.setColorHex(0xffffff); b.pop();
-  col(colliders, x, z, w / 2, d / 2, y, h + 0.06);
+  col(colliders, x, z, w / 2, d / 2, y, h + 0.06, rot);
 }
 
 export function tansu(G, { x, z, y = 0, rot = 0, w = 1.1, d = 0.5, h = 1.5, colliders = null, group = 'woodPlank' }) {
@@ -37,7 +51,7 @@ export function tansu(G, { x, z, y = 0, rot = 0, w = 1.1, d = 0.5, h = 1.5, coll
     b.push().translate(0, dy, d / 2 + 0.035).box(0.14, 0.05, 0.02, { sub: 0.3 }).pop();
   }
   b.setColorHex(0xffffff); b.pop();
-  col(colliders, x, z, w / 2, d / 2, y, h);
+  col(colliders, x, z, w / 2, d / 2, y, h, rot);
 }
 
 export function shelfUnit(G, { x, z, y = 0, rot = 0, w = 1.2, d = 0.34, h = 1.8, shelves = 4, colliders = null }) {
@@ -50,7 +64,7 @@ export function shelfUnit(G, { x, z, y = 0, rot = 0, w = 1.2, d = 0.34, h = 1.8,
     b.push().translate(0, (i / shelves) * h, 0).box(w, 0.05, d, { sub: 0.6 }).pop();
   }
   b.setColorHex(0xffffff); b.pop();
-  col(colliders, x, z, w / 2, d / 2, y, h);
+  col(colliders, x, z, w / 2, d / 2, y, h, rot);
 }
 
 /** Family altar. The most loaded object in a Japanese house. */
@@ -70,7 +84,7 @@ export function butsudan(G, { x, z, y = 0, rot = 0, colliders = null, lit = fals
   const g = G.g(lit ? 'signTeishoku' : 'photoFrame');
   g.push().translate(x, y + 1.15, z).rotateY(rot).translate(0, 0, 0.20)
     .wall(0.42, 0.5, { uvRect: [0, 0, 1, 1], sub: 1 }).pop();
-  col(colliders, x, z, 0.55, 0.3, y, 1.8);
+  col(colliders, x, z, 0.55, 0.3, y, 1.8, rot);
 }
 
 export function tv(G, { x, z, y = 0, rot = 0, on = false, colliders = null, w = 0.68 }) {
@@ -81,7 +95,7 @@ export function tv(G, { x, z, y = 0, rot = 0, on = false, colliders = null, w = 
   const s = G.g(on ? 'tvStatic' : 'mirrorGlass');
   s.push().translate(x, y + 0.32, z).rotateY(rot).translate(0, 0, 0.285)
     .wall(w - 0.12, 0.42, { uvRect: [0, 0, 1, 1], sub: 1 }).pop();
-  col(colliders, x, z, w / 2, 0.3, y, 0.6);
+  col(colliders, x, z, w / 2, 0.3, y, 0.6, rot);
 }
 
 export function futonSet(G, { x, z, y = 0, rot = 0, colliders = null, slept = true }) {
@@ -93,7 +107,7 @@ export function futonSet(G, { x, z, y = 0, rot = 0, colliders = null, slept = tr
     b.push().translate(0, 0.13, 0.78).box(0.55, 0.14, 0.32, { sub: 0.8 }).pop();  // pillow
   }
   b.pop();
-  col(colliders, x, z, 0.5, 1.0, y, 0.2);
+  col(colliders, x, z, 0.5, 1.0, y, 0.2, rot);
 }
 
 export function sink(G, { x, z, y = 0, rot = 0, colliders = null }) {
@@ -107,7 +121,7 @@ export function sink(G, { x, z, y = 0, rot = 0, colliders = null }) {
   m.push().translate(-0.25, -0.06, 0).box(0.5, 0.10, 0.42, { sub: 0.6 }).pop();
   m.push().translate(0.42, 0.16, -0.2).box(0.05, 0.28, 0.05, { sub: 0.4 }).pop();
   m.setColorHex(0xffffff); m.pop();
-  col(colliders, x, z, 0.7, 0.32, y, 0.92);
+  col(colliders, x, z, 0.7, 0.32, y, 0.92, rot);
 }
 
 export function stove(G, { x, z, y = 0, rot = 0, colliders = null }) {
@@ -118,7 +132,7 @@ export function stove(G, { x, z, y = 0, rot = 0, colliders = null }) {
   b.push().translate(-0.2, 0.40, 0).cylinder(0.13, 0.03, 8, { cap: true }).pop();
   b.push().translate(0.2, 0.40, 0).cylinder(0.13, 0.03, 8, { cap: true }).pop();
   b.setColorHex(0xffffff); b.pop();
-  col(colliders, x, z, 0.45, 0.3, y, 0.8);
+  col(colliders, x, z, 0.45, 0.3, y, 0.8, rot);
 }
 
 export function bathtub(G, { x, z, y = 0, rot = 0, colliders = null }) {
@@ -134,7 +148,7 @@ export function bathtub(G, { x, z, y = 0, rot = 0, colliders = null }) {
   const w = G.g('mirrorGlass');
   w.push().translate(x, y + 0.48, z).rotateY(rot)
     .ground(1.34, 0.76, { sub: 0.8, uvScale: 1 }).pop();
-  col(colliders, x, z, 0.78, 0.48, y, 0.7);
+  col(colliders, x, z, 0.78, 0.48, y, 0.7, rot);
 }
 
 export function ladder(G, { x, z, y = 0, rot = 0, h = 2.6, colliders = null }) {
@@ -148,7 +162,7 @@ export function ladder(G, { x, z, y = 0, rot = 0, h = 2.6, colliders = null }) {
     b.push().translate(0, i * 0.3, 0).box(0.44, 0.045, 0.045, { sub: 0.4 }).pop();
   }
   b.setColorHex(0xffffff); b.pop();
-  col(colliders, x, z, 0.26, 0.09, y, h);
+  col(colliders, x, z, 0.26, 0.09, y, h, rot);
 }
 
 export function cardboard(G, { x, z, y = 0, rot = 0, stack = 2, colliders = null, s = 0.5 }) {
@@ -162,7 +176,7 @@ export function cardboard(G, { x, z, y = 0, rot = 0, stack = 2, colliders = null
     yy += sc;
   }
   b.pop();
-  col(colliders, x, z, s * 0.7, s * 0.6, y, yy);
+  col(colliders, x, z, s * 0.7, s * 0.6, y, yy, rot);
 }
 
 /** Bare bulb on a flex - the only light in most of this house. */
@@ -213,7 +227,7 @@ export function desk(G, { x, z, y = 0, rot = 0, colliders = null }) {
     b.push().translate(0.52, -0.36, sz * 0.24).box(0.06, 0.68, 0.06, { sub: 0.5 }).pop();
   }
   b.setColorHex(0xffffff); b.pop();
-  col(colliders, x, z, 0.6, 0.3, y, 0.78);
+  col(colliders, x, z, 0.6, 0.3, y, 0.78, rot);
 }
 
 export function chair(G, { x, z, y = 0, rot = 0, colliders = null }) {
@@ -225,5 +239,5 @@ export function chair(G, { x, z, y = 0, rot = 0, colliders = null }) {
     b.push().translate(sx * 0.17, -0.22, sz * 0.17).box(0.05, 0.44, 0.05, { sub: 0.4 }).pop();
   }
   b.setColorHex(0xffffff); b.pop();
-  col(colliders, x, z, 0.24, 0.24, y, 0.5);
+  col(colliders, x, z, 0.24, 0.24, y, 0.5, rot);
 }

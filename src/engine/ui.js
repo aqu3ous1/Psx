@@ -230,16 +230,25 @@ export class UI {
     c.fillText(this.hint, 10, 14);
   }
 
+  /**
+   * A single soft dot that opens into a thin ring when something is in
+   * reach. Deliberately understated: corner brackets read as a shooter
+   * HUD, which is the wrong game.
+   */
   _drawReticle(c, W, H) {
     const cx = Math.round(W / 2), cy = Math.round(H / 2);
-    const hot = this.reticleHot;
-    c.fillStyle = hot > 0.5 ? PAL.hi : PAL.faint;
-    if (hot > 0.5) {
-      const r = 3;
-      c.fillRect(cx - r, cy - r, 2, 1); c.fillRect(cx - r, cy - r, 1, 2);
-      c.fillRect(cx + r - 1, cy - r, 2, 1); c.fillRect(cx + r, cy - r, 1, 2);
-      c.fillRect(cx - r, cy + r, 2, 1); c.fillRect(cx - r, cy + r - 1, 1, 2);
-      c.fillRect(cx + r - 1, cy + r, 2, 1); c.fillRect(cx + r, cy + r - 1, 1, 2);
+    const hot = Math.max(0, Math.min(1, this.reticleHot / 0.6));
+    if (hot < 0.02) return;
+    const r = Math.round(1 + hot * 2);
+    c.fillStyle = '#000';
+    c.fillRect(cx - r, cy, r * 2 + 1, 1);
+    c.fillStyle = hot > 0.6 ? PAL.hi : PAL.dim;
+    if (hot > 0.6) {
+      // thin ring
+      c.fillRect(cx - r, cy - 1, 2, 1); c.fillRect(cx + r - 1, cy - 1, 2, 1);
+      c.fillRect(cx - r, cy + 1, 2, 1); c.fillRect(cx + r - 1, cy + 1, 2, 1);
+      c.fillRect(cx - 1, cy - r, 1, 2); c.fillRect(cx - 1, cy + r - 1, 1, 2);
+      c.fillRect(cx + 1, cy - r, 1, 2); c.fillRect(cx + 1, cy + r - 1, 1, 2);
     } else {
       c.fillRect(cx, cy, 1, 1);
     }
