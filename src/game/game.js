@@ -413,11 +413,11 @@ export class Game {
       const k = Math.min(1, dt * 9);
       t.x += (f.x - t.x) * k; t.y += (f.y - t.y) * k; t.z += (f.z - t.z) * k;
       const ox = p.pos.x + f.x * 0.35, oy = p.pos.y + p.eye - 0.22, oz = p.pos.z + f.z * 0.35;
-      setDynLight(slot++, ox, oy, oz, 0xffd8a8, 8.5, 1.55 * this.torch.energy,
+      setDynLight(slot++, ox, oy, oz, 0xffd8a8, 9.5, 1.95 * this.torch.energy,
         { dx: t.x, dy: t.y, dz: t.z, angle: 0.62, soft: 0.55 });
       // a weak omni bleed so the beam is not a hole cut in nothing
       if (slot < MAX_DYN_LIGHTS) {
-        setDynLight(slot++, ox, oy, oz, 0xd8c0a0, 3.4, 0.42 * this.torch.energy);
+        setDynLight(slot++, ox, oy, oz, 0xd8c0a0, 4.2, 0.52 * this.torch.energy);
       }
     }
     for (const f of this.flicker) {

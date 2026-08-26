@@ -45,7 +45,9 @@ async function bootUp() {
   await idle();
 
   boot.classList.add('hidden');
-  game.start();
+  // Awaited: start() builds the title scene, and anything that touches
+  // the renderer before it finishes gets overwritten when it lands.
+  await game.start();
 
   // Audio contexts need a gesture; take the first one we get.
   const wake = () => {
@@ -83,6 +85,10 @@ function buildDebug(game) {
   const presets = {};
   const add = (name, level, opts, cam, torch = false) => {
     presets[name] = async () => {
+      // The title scene's fade-in is a running tween; leave it alive and
+      // it keeps driving uFade over whatever the preset just loaded.
+      game.director.cancel();
+      game.titleCam = null;
       await game.loadLevel(level, opts);
       game.mode = 'view';
       game.closeAllMenus();
